@@ -174,7 +174,7 @@ window.addEventListener('hashchange', render);
 const offlineLabel = el('p.offline', { role: 'status', hidden: true });
 document.body.append(offlineLabel);
 onConnection(now => {
-  offlineLabel.textContent = t('offline');
+  offlineLabel.textContent = t(navigator.onLine ? 'noServer' : 'offline');
   offlineLabel.hidden = now;
   showConnection();
   showUnsent();
