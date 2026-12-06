@@ -82,7 +82,7 @@ export function mount(root, { onMenu }) {
     if (s) lay = layout(lay.W, lay.H, s.grains.length);
     light = { x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h / 2 };
     gust = null;
-    gustAt = (s?.elapsed ?? 0) + (s?.task?.type === 'wind' ? 3000 : 6000);
+    gustAt = (s?.elapsed ?? 0) + ({ wind: 3000, pour: 1500 }[s?.task?.type] ?? 6000);
     body = new Map();
     if (s) for (const g of s.grains) {
       if (g.bin || g.away) continue;
@@ -169,6 +169,7 @@ export function mount(root, { onMenu }) {
 
   /** The wind brings new grains and stones. In wind levels it also slides the resting ones, never into the bowls. */
   function blow() {
+    if (s.task?.type === 'pour') return pour();
     gustAt = s.elapsed + GUST_EVERY + Math.random() * 2500;
     gustDir = -gustDir;
     const a = lay.area, far = a.w * (calmMotion() ? 0.1 : 0.24);
@@ -184,6 +185,18 @@ export function mount(root, { onMenu }) {
     }
     updateHud();
     if (!calmMotion()) gust = { t: 0, dir: gustDir };
+    wake();
+  }
+
+  /** A few grains fall from the torn sack above the table. */
+  function pour() {
+    gustAt = s.elapsed + 3200 + Math.random() * 1500;
+    const x = lay.area.x + lay.area.w * (0.3 + Math.random() * 0.4);
+    for (const g of s.grains.filter(g => g.away).slice(0, 4)) {
+      delete g.away;
+      body.set(g.id, { x: x + (Math.random() - 0.5) * 60, y: -20 - Math.random() * 90, vx: 0, vy: 0, to: { ...px(g), slow: true } });
+    }
+    updateHud();
     wake();
   }
 
@@ -293,7 +306,7 @@ export function mount(root, { onMenu }) {
   function mistakeNote(note) {
     if (noteKind === 'rest') return;
     const jokes = t('jokes');
-    showNote([el('p', {}, note.type === 'joke' ? jokes[Math.floor(Math.random() * jokes.length)] : note.type === 'order' ? t('orders')[note.want][1] : t('hints')[note.kind])], NOTE_TIME, 'mistake');
+    showNote([el('p', {}, note.type === 'joke' ? jokes[Math.floor(Math.random() * jokes.length)] : t('hints')[note.kind])], NOTE_TIME, 'mistake');
   }
   function restNote() {
     showNote([el('p', {}, t('rest')), el('div.breath', { 'aria-hidden': 'true' }, el('i'), el('span.in', {}, t('breathIn')), el('span.out', {}, t('breathOut')))], BREATHS_TIME, 'rest');
@@ -399,8 +412,6 @@ export function mount(root, { onMenu }) {
     save();
   }
 
-  const binName = bin => (!s?.task?.want ? t(bin) : bin === 'bowl' ? t('wanted')[s.task.want] : t('others'));
-
   function drawBase() {
     if (!base) return;
     const c = fitCanvas(base, lay.W, lay.H), paint = grainPainter(c);
@@ -415,7 +426,7 @@ export function mount(root, { onMenu }) {
       c.font = `${lay.wide ? 17 : 15}px Geist, sans-serif`;
       c.textAlign = 'center';
       c.fillStyle = '#5c4431';
-      c.fillText(`${binName(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
+      c.fillText(`${t(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
     }
     wake();
   }
@@ -545,7 +556,6 @@ export function mount(root, { onMenu }) {
   /** The name of a level's task and one sentence about it. */
   function taskText(level, task) {
     if (!task) return [t('level', level), ''];
-    if (task.want) return t('orders')[task.want];
     if (task.kinds) return [t('kinds')[task.kinds[0]], task.type === 'many' ? t('many') : task.kinds.map(k => t('hints')[k]).join(' ')];
     return t('tasks')[task.type];
   }
@@ -553,7 +563,7 @@ export function mount(root, { onMenu }) {
   /** What a level is about: its place in the sack, its name, the rule and a picture. */
   function taskCard(level, task, next) {
     const { sack, step } = L.placeInSack(level), [name, rule] = taskText(level, task);
-    const show = task?.want ? [samples([task.want], t('goodSample')), samples(['good', 'dark'], t('badSample'))] : task?.kinds ? [samples(task.kinds, t('badSample'))] : [];
+    const show = task?.kinds ? [samples(task.kinds, t('badSample'))] : [];
     return el('div.task', {},
       el('p.task-place', {}, `${next ? `${t('nextUp')}: ` : ''}${t('sack', sack, step)}`,
         el('span.steps', { 'aria-hidden': 'true' }, ...Array.from({ length: L.SACK }, (_, i) => el(i < step - 1 ? 'i.past' : i === step - 1 ? 'i.now' : 'i')))),

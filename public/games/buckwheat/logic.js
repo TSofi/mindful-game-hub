@@ -21,35 +21,31 @@ export const isGood = kind => GOOD_KINDS.includes(kind);
 //   new    a kind of grain that was not there before
 //   many   one kind of bad grain comes more often than the others
 //   wind   gusts move the grains and bring new ones
-//   order  only one thing goes into the bowl today, and it is not buckwheat
+//   pour   the table is almost empty, grains keep falling from a torn sack
 //   candle it is dark, the light follows the hand
 //   heap   everything lies in one pile, the end of the sack
 export const SACK = 5;
 const FIRST_SIZES = [11, 14, 17, 20, 28];
-const MORE = { new: 0, many: 0, wind: -4, order: 0, candle: -8, heap: 12 };
+const MORE = { new: 0, many: 0, wind: -4, pour: 0, candle: -8, heap: 12 };
 const NEW = { 1: ['chunk', 'petal'], 2: ['dark'], 3: ['deformed'], 4: ['spotted'], 6: ['pale', 'oat'], 9: ['unripe'] };
-const ORDERS = ['petal', 'oat', 'chunk'];
 
 export const placeInSack = level => ({ sack: Math.ceil(level / SACK), step: (level - 1) % SACK + 1 });
 
 export function taskOf(level) {
   const { sack, step } = placeInSack(level);
   if (NEW[level]) return { type: 'new', kinds: NEW[level] };
-  const type = ['many', 'wind', 'order', 'candle', 'heap'][step - 1];
+  const type = ['many', 'wind', 'pour', 'candle', 'heap'][step - 1];
   if (type === 'many') return { type, kinds: [BAD_KINDS[(sack - 3) % BAD_KINDS.length]] };
-  if (type === 'order') return { type, want: ORDERS[(sack - 2) % ORDERS.length] };
   return { type };
 }
 export function levelSize(level) {
   const { sack, step } = placeInSack(level);
   return sack === 1 ? FIRST_SIZES[step - 1] : Math.min(48, 18 + sack * 4) + MORE[taskOf(level).type];
 }
-/** How many grains are not on the table yet: the wind brings them later. */
-const broughtByWind = (level, type, size) => (type === 'wind' ? Math.round(size * 0.45) : level > 1 && (type === 'new' || type === 'many') ? 4 : 0);
+/** How many grains are not on the table yet: the wind or the torn sack brings them. */
+const comeLater = (level, type, size) => (type === 'wind' ? Math.round(size * 0.45) : type === 'pour' ? Math.round(size * 0.7) : level > 1 && (type === 'new' || type === 'many') ? 4 : 0);
 /** 39 seconds for the 11 grains of level 1, 78 for the 26 of level 6. By candle everything is slower. */
 export const timeLimit = s => Math.round((39 + (s.grains.length - 11) * 2.6) * (s.task?.type === 'candle' ? 1.4 : 1));
-/** Does this kind go into the bowl in this level? */
-export const forBowl = (s, kind) => (s.task?.want ? kind === s.task.want : isGood(kind));
 /** One visit in a small level, one more for every 15 grains. */
 export const henVisits = grains => 1 + Math.floor(grains / 15);
 /** Chance that the hen sets off, by the number of mistakes she could eat. */
@@ -61,8 +57,6 @@ const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 export const BOWL_SHARE = 0.65;
 
 function pickForBasket(level, task, rng) {
-  // With an order, only things that cannot be mixed up with the wanted one.
-  if (task.want) return pick([...GOOD_KINDS, 'dark', ...(task.want === 'chunk' ? ['petal', 'oat'] : ['chunk'])], rng);
   if (task.kinds && rng() < 0.5) return pick(task.kinds, rng);
   return pick(Object.keys(NEW).filter(l => l <= level).flatMap(l => NEW[l]), rng);
 }
@@ -70,7 +64,7 @@ function pickForBasket(level, task, rng) {
 /** The kinds of a whole level in a random order. Every kind the level is about comes at least once. */
 function pickKinds(level, task, rng) {
   const size = levelSize(level), bowl = Math.round(size * BOWL_SHARE), sure = task.kinds ?? [];
-  const kinds = Array.from({ length: size }, (_, i) => (i < bowl ? task.want ?? pick(GOOD_KINDS, rng) : sure[i - bowl] ?? pickForBasket(level, task, rng)));
+  const kinds = Array.from({ length: size }, (_, i) => (i < bowl ? pick(GOOD_KINDS, rng) : sure[i - bowl] ?? pickForBasket(level, task, rng)));
   for (let i = size - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   return kinds;
 }
@@ -120,7 +114,7 @@ export function startLevel({ level = 1, score = 0, row = 0, bestRow = 0, timed =
     pile(grains, ratio, rng);
     grains.sort(() => rng() - 0.5);
   } else scatter(grains, ratio, rng);
-  const later = broughtByWind(level, task.type, grains.length);
+  const later = comeLater(level, task.type, grains.length);
   if (later) for (const g of grains.slice(-later)) g.away = true;
   return {
     v: 1, status: 'play', level, task, score, row, bestRow, timed, elapsed: 0, grains,
@@ -140,7 +134,7 @@ export function sortGrain(s, id, bin) {
   const g = s.grains.find(x => x.id === id);
   if (!g || g.bin || s.status !== 'play') return null;
   g.bin = bin;
-  if (forBowl(s, g.kind) === (bin === 'bowl')) {
+  if (isGood(g.kind) === (bin === 'bowl')) {
     s.score += RIGHT;
     s.sums.right++;
     s.sums.rightPoints += RIGHT;
@@ -155,14 +149,13 @@ export function sortGrain(s, id, bin) {
   s.sums.lost += cost;
   s.row = 0;
   s.mistakes.push({ id, kind: isGood(g.kind) ? 'good' : g.kind, cost, at: s.elapsed, eaten: false });
-  return { right: false, points: -cost, ten: 0, note: s.mistakes.length % 4 === 0 ? mistakeNote(s.mistakes, s.task?.want) : null };
+  return { right: false, points: -cost, ten: 0, note: s.mistakes.length % 4 === 0 ? mistakeNote(s.mistakes) : null };
 }
 
-/** Four mistakes in less than 6 seconds: a joke. Slower: a hint about the most frequent one, or about the order. */
-export function mistakeNote(mistakes, want) {
+/** Four mistakes in less than 6 seconds: a joke. Slower: a hint about the most frequent one. */
+export function mistakeNote(mistakes) {
   const last = mistakes.slice(-4);
   if (last[3].at - last[0].at < 6000) return { type: 'joke' };
-  if (want) return { type: 'order', want };
   const counts = {};
   for (const m of mistakes) counts[m.kind] = (counts[m.kind] || 0) + 1;
   let kind = last[3].kind;
@@ -217,8 +210,9 @@ export function toResume(s) {
 }
 export const fromResume = r => ({ ...startLevel(r.start), changed: r.at });
 
-/** Older saves have moldy grains; they are unripe ones now. */
+/** Older saves: moldy grains are unripe ones now, and levels with an order became plain levels. */
 export function renewSave(s) {
+  if (s?.task?.type === 'order') delete s.task;
   const renew = x => { if (x?.kind === 'moldy') { x.kind = 'unripe'; delete x.mold; } };
   if (Array.isArray(s?.grains)) s.grains.forEach(renew);
   if (Array.isArray(s?.mistakes)) s.mistakes.forEach(renew);

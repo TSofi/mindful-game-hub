@@ -120,7 +120,7 @@ test('every level has good and bad grains inside the table, and a save survives 
   for (let l = 1; l < 60; l++) {
     const s = L.startLevel({ level: l });
     assert.equal(s.grains.length, L.levelSize(l));
-    assert.ok(s.grains.some(g => L.forBowl(s, g.kind)) && s.grains.some(g => !L.forBowl(s, g.kind)));
+    assert.ok(s.grains.some(g => L.isGood(g.kind)) && s.grains.some(g => !L.isGood(g.kind)));
     assert.equal(new Set(s.grains.map(g => g.id)).size, s.grains.length);
     assert.ok(s.grains.every(g => g.x >= 0 && g.x <= 1 && g.y >= 0 && g.y <= 1));
     assert.ok(L.validSave(JSON.parse(JSON.stringify(s))));
@@ -131,9 +131,8 @@ test('every level has good and bad grains inside the table, and a save survives 
 test('levels come in sacks of five with a different task each', () => {
   const types = from => Array.from({ length: 5 }, (_, i) => L.taskOf(from + i).type);
   assert.deepEqual(types(1), ['new', 'new', 'new', 'new', 'heap']);
-  assert.deepEqual(types(6), ['new', 'wind', 'order', 'new', 'heap']);
-  for (const first of [11, 16, 61]) assert.deepEqual(types(first), ['many', 'wind', 'order', 'candle', 'heap']);
-  assert.deepEqual([8, 13, 18, 23].map(l => L.taskOf(l).want), ['petal', 'oat', 'chunk', 'petal']);
+  assert.deepEqual(types(6), ['new', 'wind', 'pour', 'new', 'heap']);
+  for (const first of [11, 16, 61]) assert.deepEqual(types(first), ['many', 'wind', 'pour', 'candle', 'heap']);
   assert.deepEqual([1, 5, 6, 10, 15, 100].map(L.levelSize), [11, 28, 26, 38, 42, 60]);
 });
 
@@ -146,19 +145,9 @@ test('a new kind never comes before its level', () => {
   }
 });
 
-test('an order: only the wanted thing goes into the bowl, the hint says so', () => {
-  const s = L.startLevel({ level: 8 });
-  s.grains = ['petal', 'good', 'good', 'good', 'good', 'petal'].map((k, i) => L.makeGrain(i, k));
-  assert.equal(L.sortGrain(s, 0, 'bowl').right, true);
-  let last;
-  for (let i = 1; i < 5; i++) { s.elapsed += 3000; last = L.sortGrain(s, i, 'bowl'); assert.equal(last.right, false); }
-  assert.deepEqual(last.note, { type: 'order', want: 'petal' });
-  assert.equal(L.sortGrain(s, 5, 'basket').right, false);
-});
-
 test('the wind brings some grains later, but never in level 1 or in a heap', () => {
   const away = level => L.startLevel({ level }).grains.filter(g => g.away).length;
-  assert.deepEqual([1, 2, 5, 7, 8, 11, 14, 15].map(away), [0, 4, 0, 10, 0, 4, 0, 0]);
+  assert.deepEqual([1, 2, 5, 7, 8, 11, 14, 15].map(away), [0, 4, 0, 10, 18, 4, 0, 0]);
   const s = L.startLevel({ level: 7 });
   assert.equal(L.onTable(s), 12);
   assert.equal(L.left(s), 22);
@@ -167,7 +156,7 @@ test('the wind brings some grains later, but never in level 1 or in a heap', () 
 test('65% of every level goes into the bowl, 35% into the basket', () => {
   for (let l = 1; l < 60; l++) {
     const s = L.startLevel({ level: l });
-    assert.equal(s.grains.filter(g => L.forBowl(s, g.kind)).length, Math.round(s.grains.length * 0.65));
+    assert.equal(s.grains.filter(g => L.isGood(g.kind)).length, Math.round(s.grains.length * 0.65));
   }
 });
 
@@ -179,4 +168,7 @@ test('an old save with moldy grains still opens', () => {
   assert.ok(L.validSave(L.renewSave(s)));
   assert.deepEqual([s.grains[0].kind, s.task.kinds[0], s.mistakes[0].kind], ['unripe', 'unripe', 'unripe']);
   assert.equal(L.renewSave(null), null);
+  const order = { ...L.startLevel({ level: 8 }), task: { type: 'order', want: 'oat' } };
+  assert.ok(L.validSave(L.renewSave(order)));
+  assert.equal(L.sortGrain(order, order.grains.find(g => L.isGood(g.kind)).id, 'bowl').right, true);
 });
