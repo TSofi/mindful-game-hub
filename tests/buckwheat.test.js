@@ -5,6 +5,7 @@ import * as L from '../public/games/buckwheat/logic.js';
 /** A level with exactly these grains. */
 function level(kinds, opts = {}) {
   const s = L.startLevel(opts);
+  delete s.task;
   s.grains = kinds.map((k, i) => L.makeGrain(i, k));
   return s;
 }
@@ -31,7 +32,7 @@ test('end of level: +30, -8 per mistake, never below 0', () => {
 
 test('the lines of the result always add up to the score', () => {
   for (let n = 0; n < 300; n++) {
-    const s = L.startLevel({ level: 1 + n % 9, score: n % 4 * 7, row: n % 12, timed: n % 2 === 0 });
+    const s = L.startLevel({ level: 1 + n % 15, score: n % 4 * 7, row: n % 12, timed: n % 2 === 0 });
     for (const g of s.grains) {
       s.elapsed += 900;
       L.sortGrain(s, g.id, Math.random() < 0.5 ? 'bowl' : 'basket');
@@ -56,12 +57,12 @@ test('ten in a row gives +10 at 10 and 20, goes on in the next level, one mistak
 });
 
 test('timer: 39 seconds in level 1, 78 in level 6, 2 points per second left, only when on', () => {
-  assert.equal(L.timeLimit(1), 39);
-  assert.equal(L.timeLimit(6), 78);
+  assert.equal(L.timeLimit(L.startLevel()), 39);
+  assert.equal(L.timeLimit(L.startLevel({ level: 6 })), 78);
   for (const timed of [true, false]) {
-    const s = level(['good'], { timed });
+    const s = level(Array(11).fill('good'), { timed });
     s.elapsed = 9000;
-    L.sortGrain(s, 0, 'bowl');
+    for (const g of s.grains) L.sortGrain(s, g.id, 'bowl');
     assert.equal(L.finishLevel(s).time, timed ? 60 : 0);
   }
   assert.equal(L.startLevel().timed, false);
@@ -116,12 +117,41 @@ test('rest note after 17 minutes without a break', () => {
 });
 
 test('every level has good and bad grains inside the table, and a save survives JSON', () => {
-  for (let l = 1; l < 40; l++) {
+  for (let l = 1; l < 60; l++) {
     const s = L.startLevel({ level: l });
     assert.equal(s.grains.length, L.levelSize(l));
-    assert.ok(s.grains.some(g => L.isGood(g.kind)) && s.grains.some(g => !L.isGood(g.kind)));
+    assert.ok(s.grains.some(g => L.forBowl(s, g.kind)) && s.grains.some(g => !L.forBowl(s, g.kind)));
+    assert.equal(new Set(s.grains.map(g => g.id)).size, s.grains.length);
     assert.ok(s.grains.every(g => g.x >= 0 && g.x <= 1 && g.y >= 0 && g.y <= 1));
     assert.ok(L.validSave(JSON.parse(JSON.stringify(s))));
   }
   for (const bad of [null, {}, { v: 1 }, { v: 1, status: 'play', grains: [] }]) assert.equal(L.validSave(bad), false);
+});
+
+test('levels come in sacks of five with a different task each', () => {
+  const types = from => Array.from({ length: 5 }, (_, i) => L.taskOf(from + i).type);
+  assert.deepEqual(types(1), ['new', 'new', 'new', 'new', 'heap']);
+  assert.deepEqual(types(6), ['new', 'wind', 'order', 'new', 'heap']);
+  for (const first of [11, 16, 61]) assert.deepEqual(types(first), ['many', 'wind', 'order', 'candle', 'heap']);
+  assert.deepEqual([8, 13, 18, 23].map(l => L.taskOf(l).want), ['petal', 'oat', 'chunk', 'petal']);
+  assert.deepEqual([1, 5, 6, 10, 15, 100].map(L.levelSize), [11, 28, 26, 38, 42, 60]);
+});
+
+test('a new kind never comes before its level', () => {
+  const first = { chunk: 1, petal: 1, dark: 2, deformed: 3, spotted: 4, pale: 6, oat: 6, moldy: 9 };
+  for (let l = 1; l <= 10; l++) for (let n = 0; n < 30; n++) {
+    const s = L.startLevel({ level: l });
+    for (const g of s.grains) assert.ok((first[g.kind] ?? 1) <= l, `${g.kind} in level ${l}`);
+    for (const k of s.task.kinds ?? []) assert.ok(s.grains.some(g => g.kind === k));
+  }
+});
+
+test('an order: only the wanted thing goes into the bowl, the hint says so', () => {
+  const s = L.startLevel({ level: 8 });
+  s.grains = ['petal', 'good', 'good', 'good', 'good', 'petal'].map((k, i) => L.makeGrain(i, k));
+  assert.equal(L.sortGrain(s, 0, 'bowl').right, true);
+  let last;
+  for (let i = 1; i < 5; i++) { s.elapsed += 3000; last = L.sortGrain(s, i, 'bowl'); assert.equal(last.right, false); }
+  assert.deepEqual(last.note, { type: 'order', want: 'petal' });
+  assert.equal(L.sortGrain(s, 5, 'basket').right, false);
 });

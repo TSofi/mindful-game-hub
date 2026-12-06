@@ -4,7 +4,7 @@ import { otherLang, setLang } from '../../js/i18n.js';
 import { tone } from '../../js/sound.js';
 import { grainPainter } from './grains.js';
 import * as L from './logic.js';
-import { drawBasket, drawBowl, drawFlowerPetal, drawGlow, drawHen, drawLinen, layout, placeInside, rimDistance } from './scene.js';
+import { drawBasket, drawBowl, drawDark, drawFlowerPetal, drawGlow, drawHen, drawLinen, drawWind, layout, placeInside, rimDistance } from './scene.js';
 import { t } from './text.js';
 
 const NEAR = 38;          // about 1 cm: closer than this, a grain falls in by itself
@@ -12,6 +12,7 @@ const THROW_SPEED = 420;  // px per second
 const FRICTION = 3.1;
 const NOTE_TIME = 10000;
 const BREATHS_TIME = 25000;
+const GUST_EVERY = 6500;
 const rest = L.restWatch();
 
 const sounds = {
@@ -49,6 +50,8 @@ export function mount(root, { onMenu }) {
   let ctx, grain, base, lay;
   let body = new Map();             // grain id -> moving part { x, y, vx, vy, to, fall }
   let drag = null, hen = null, henAt = Infinity, petals = [], crumbs = [], floats = [];
+  let gust = null, gustAt = 0, gustDir = 1; // wind levels
+  let light = null;                 // candle levels: where the hand is
   let finishing = false, noteTimer = 0, noteLeft = 0, noteShownAt = 0;
   let raf = 0, lastFrame = 0, lastTick = performance.now();
 
@@ -70,12 +73,16 @@ export function mount(root, { onMenu }) {
     hideNote();
     place();
     play();
+    floats.push({ x: lay.W / 2, y: lay.area.y + lay.area.h * 0.45, life: 2.2, text: taskText(s.level, s.task)[0], color: '#a8322d', big: true });
     save();
   }
 
   /** Put every grain where the saved game says; also used after the window changes size. */
   function place() {
     if (s) lay = layout(lay.W, lay.H, s.grains.length);
+    light = { x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h / 2 };
+    gust = null;
+    gustAt = (s?.elapsed ?? 0) + 3000;
     body = new Map();
     if (s) for (const g of s.grains) {
       if (g.bin) continue;
@@ -153,11 +160,26 @@ export function mount(root, { onMenu }) {
         if (!finishing && L.secondsLeft(s) <= 0) { lastTick = now; return timeUp(); }
       }
       if (s.elapsed >= henAt && !hen) henSetsOff();
+      if (s.task?.type === 'wind' && s.elapsed >= gustAt && !finishing) blow();
     }
     lastTick = now;
   }
   const ticker = setInterval(tick, 200);
   const clockText = () => { const n = L.secondsLeft(s); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+
+  /** The wind slides resting grains along the table, now one way, now the other, never into the bowls. */
+  function blow() {
+    gustAt = s.elapsed + GUST_EVERY + Math.random() * 2500;
+    gustDir = -gustDir;
+    const a = lay.area, far = a.w * (calmMotion() ? 0.1 : 0.24);
+    const inside = (v, from, size) => (v < from ? from + Math.random() * size * 0.15 : v > from + size ? from + size - Math.random() * size * 0.15 : v);
+    for (const [id, b] of body) {
+      if (b.fall || b.vx || b.vy || drag?.id === id) continue;
+      b.to = { x: inside(b.x + gustDir * far * (0.5 + Math.random()), a.x, a.w), y: inside(b.y + (Math.random() - 0.5) * a.h * 0.2, a.y, a.h), slow: true };
+    }
+    if (!calmMotion()) gust = { t: 0, dir: gustDir };
+    wake();
+  }
 
   // Sorting
   function land(g, bin) {
@@ -247,7 +269,7 @@ export function mount(root, { onMenu }) {
   function mistakeNote(note) {
     if (noteKind === 'rest') return;
     const jokes = t('jokes');
-    showNote([el('p', {}, note.type === 'joke' ? jokes[Math.floor(Math.random() * jokes.length)] : t('hints')[note.kind])], NOTE_TIME, 'mistake');
+    showNote([el('p', {}, note.type === 'joke' ? jokes[Math.floor(Math.random() * jokes.length)] : note.type === 'order' ? t('orders')[note.want][1] : t('hints')[note.kind])], NOTE_TIME, 'mistake');
   }
   function restNote() {
     showNote([el('p', {}, t('rest')), el('div.breath', { 'aria-hidden': 'true' }, el('i'), el('span.in', {}, t('breathIn')), el('span.out', {}, t('breathOut')))], BREATHS_TIME, 'rest');
@@ -325,14 +347,15 @@ export function mount(root, { onMenu }) {
         if (!b.fall && Math.hypot(b.vx, b.vy) < 14) { b.vx = b.vy = 0; settle(b); }
       } else if (b.to) {
         moving = true;
-        const k = 1 - Math.exp(-7 * dt);
+        const k = 1 - Math.exp((b.to.slow ? -2.4 : -7) * dt);
         b.x += (b.to.x - b.x) * k;
         b.y += (b.to.y - b.y) * k;
-        if (Math.hypot(b.to.x - b.x, b.to.y - b.y) < 0.6) b.to = null;
+        if (Math.hypot(b.to.x - b.x, b.to.y - b.y) < 0.6) { const blown = b.to.slow; b.to = null; if (blown) slideFromNote(); }
       }
     }
     for (const [g, bin] of landed) land(g, bin);
     if (hen) { moveHen(dt); moving = true; }
+    if (gust) { gust.t += dt / 1.8; moving = true; if (gust.t >= 1) gust = null; }
     petals = petals.filter(p => {
       p.w += dt * 2; p.y += p.v * dt; p.x += Math.sin(p.w) * 50 * dt; p.a += dt * 1.6;
       if (p.y > lay.H * 0.8) p.life -= dt * 1.5;
@@ -351,6 +374,8 @@ export function mount(root, { onMenu }) {
     save();
   }
 
+  const binName = bin => (!s?.task?.want ? t(bin) : bin === 'bowl' ? t('wanted')[s.task.want] : t('others'));
+
   function drawBase() {
     if (!base) return;
     const c = fitCanvas(base, lay.W, lay.H), paint = grainPainter(c);
@@ -365,7 +390,7 @@ export function mount(root, { onMenu }) {
       c.font = `${lay.wide ? 19 : 16}px "Alegreya Sans", sans-serif`;
       c.textAlign = 'center';
       c.fillStyle = '#4a2f18';
-      c.fillText(`${t(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
+      c.fillText(`${binName(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
     }
     wake();
   }
@@ -387,13 +412,16 @@ export function mount(root, { onMenu }) {
       if (bin) drawGlow(ctx, lay[bin]);
       grain(held, b.x, b.y, lay.scale * 1.12, true);
     }
+    if (gust) drawWind(ctx, lay, gust);
+    if (s.task?.type === 'candle' && mode === 'play' && !finishing) drawDark(ctx, lay, light);
     for (const p of crumbs) { ctx.globalAlpha = p.life; ctx.fillStyle = '#b48a52'; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
     for (const p of petals) drawFlowerPetal(ctx, p);
     ctx.textAlign = 'center';
     for (const p of floats) {
       ctx.globalAlpha = Math.min(1, p.life * 1.6);
       ctx.font = p.big ? 'italic 500 46px Alegreya, serif' : '700 20px "Alegreya Sans", sans-serif';
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = s.task?.type === 'candle' && !finishing ? '#f6dfae' : p.color;
+      if (p.big) ctx.font = `italic 500 ${Math.min(46, lay.W / 9)}px Alegreya, serif`;
       ctx.fillText(p.text, p.x, p.y);
     }
     ctx.globalAlpha = 1;
@@ -402,7 +430,10 @@ export function mount(root, { onMenu }) {
   // Hands
   const point = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
 
+  const moveLight = e => { if (mode === 'play' && s?.task?.type === 'candle') { light = point(e); wake(); } };
+
   canvas.addEventListener('pointerdown', e => {
+    moveLight(e);
     if (mode !== 'play' || drag || finishing || e.button > 0) return;
     if (rest.touch(Date.now())) restNote();
     const p = point(e);
@@ -425,6 +456,7 @@ export function mount(root, { onMenu }) {
   });
 
   canvas.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId === drag.pointer) moveLight(e);
     if (!drag || e.pointerId !== drag.pointer) return;
     const p = point(e), b = body.get(drag.id);
     if (!drag.far && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < 6) return;
@@ -477,15 +509,34 @@ export function mount(root, { onMenu }) {
 
   function samples(kinds, label) {
     const c = el('canvas', { 'aria-hidden': 'true' });
-    c.style.width = '132px'; c.style.height = '46px';
-    const paint = grainPainter(fitCanvas(c, 132, 46));
+    const w = kinds.length * 44;
+    c.style.width = `${w}px`; c.style.height = '46px';
+    const paint = grainPainter(fitCanvas(c, w, 46));
     kinds.forEach((k, i) => paint({ ...L.makeGrain(i, k, () => 0.6), angle: 0.4 + i }, 22 + i * 44, 23, 1.15));
     return el('figure', {}, c, el('figcaption', {}, label));
   }
 
+  /** The name of a level's task and one sentence about it. */
+  function taskText(level, task) {
+    if (!task) return [t('level', level), ''];
+    if (task.want) return t('orders')[task.want];
+    if (task.kinds) return [t('kinds')[task.kinds[0]], task.type === 'many' ? t('many') : task.kinds.map(k => t('hints')[k]).join(' ')];
+    return t('tasks')[task.type];
+  }
+
+  /** What a level is about: its place in the sack, its name, the rule and a picture. */
+  function taskCard(level, task, next) {
+    const { sack, step } = L.placeInSack(level), [name, rule] = taskText(level, task);
+    const show = task?.want ? [samples([task.want], t('goodSample')), samples(['good', 'dark'], t('badSample'))] : task?.kinds ? [samples(task.kinds, t('badSample'))] : [];
+    return el('div.task', {},
+      el('p.task-place', {}, `${next ? `${t('nextUp')}: ` : ''}${t('sack', sack, step)}`,
+        el('span.steps', { 'aria-hidden': 'true' }, ...Array.from({ length: L.SACK }, (_, i) => el(i < step - 1 ? 'i.past' : i === step - 1 ? 'i.now' : 'i')))),
+      el('h3', {}, name), rule && el('p', {}, rule), show.length > 0 && el('div.samples', {}, ...show));
+  }
+
   const startPanel = () => openPanel(() => [
     el('h2', {}, t('startTitle')), el('p', {}, t('startBody')),
-    el('div.samples', {}, samples(['light', 'large', 'good'], t('goodSample')), samples(['deformed', 'spotted', 'chunk'], t('badSample'))),
+    el('div.samples', {}, samples(['light', 'large', 'good'], t('goodSample')), samples(['chunk', 'petal'], t('badSample'))),
     main(t('play'), () => begin({})),
   ]);
 
@@ -503,7 +554,7 @@ export function mount(root, { onMenu }) {
       let asked = false;
       const fresh = link(t('fresh'), () => { if (asked) begin({}); else { asked = true; fresh.textContent = t('sure'); } });
       return [
-        el('h2', {}, t('paused')), el('p', {}, t('pausedBody')), main(t('resume'), play),
+        el('h2', {}, t('paused')), s.task ? taskCard(s.level, s.task) : el('p', {}, t('pausedBody')), main(t('resume'), play),
         el('div.toggles', {}, toggle('sound'), toggle('timer', () => {
           if (!started()) { s.timed = settings.timer; s.elapsed = 0; updateHud(); }
           hint.hidden = s.timed === settings.timer;
@@ -517,11 +568,13 @@ export function mount(root, { onMenu }) {
   const resultPanel = () => openPanel(() => {
     const r = s.result, line = (name, n, always) => (n || always) ? el('div.line', {}, el('dt', {}, name), el('dd', {}, n < 0 ? `−${-n}` : `+${n}`)) : null;
     return [
-      el('h2', {}, t('done', s.level)), r.mistakes + r.eaten === 0 && el('p.praise', {}, t('perfect')),
+      el('h2', {}, t('done', s.level)), s.task?.type === 'heap' && el('p.praise', {}, t('sackDone', L.placeInSack(s.level).sack)),
+      r.mistakes + r.eaten === 0 && el('p.praise', {}, t('perfect')),
       el('dl.receipt', {}, r.before ? el('div.line', {}, el('dt', {}, t('before')), el('dd', {}, String(r.before))) : null,
         line(t('right', r.right), r.rightPoints, true), line(t('lost'), -r.lost), line(t('returned'), r.returned), line(t('tens'), r.tens),
         line(t('bonus', r.mistakes), r.level, true), line(t('time'), r.time),
         el('div.line.total', {}, el('dt', {}, t('total')), el('dd', {}, String(r.total)))),
+      taskCard(s.level + 1, L.taskOf(s.level + 1), true),
       main(t('next'), () => begin({ level: s.level + 1, score: s.score, row: s.row, bestRow: s.bestRow })),
     ];
   });

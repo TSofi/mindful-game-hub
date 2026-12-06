@@ -195,6 +195,34 @@ export function drawBasket(ctx, b, contents) {
   contents();
 }
 
+/** Evening: everything far from the light is dark, but the shapes can still be guessed. */
+export function drawDark(ctx, L, light) {
+  const r = Math.max(120, Math.min(L.W, L.H) * 0.3);
+  const g = ctx.createRadialGradient(light.x, light.y, r * 0.6, light.x, light.y, r * 1.35);
+  g.addColorStop(0, 'rgba(30,18,12,0)'); g.addColorStop(1, 'rgba(30,18,12,0.88)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, L.W, L.H);
+}
+
+/** One gust: thin curls that cross the table. t goes from 0 to 1. */
+export function drawWind(ctx, L, { t, dir }) {
+  ctx.save();
+  if (dir < 0) { ctx.translate(L.W, 0); ctx.scale(-1, 1); }
+  ctx.strokeStyle = `rgba(79,122,152,${0.5 * Math.sin(t * Math.PI)})`;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  const len = L.W * 0.2;
+  for (let i = 0; i < 5; i++) {
+    const x = L.W * (t * 1.2 - 0.25 + (i * 0.37 % 0.5)), y = L.area.y + L.area.h * (0.1 + i * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(x - len, y);
+    ctx.bezierCurveTo(x - len * 0.6, y - 16, x - len * 0.3, y + 16, x, y);
+    if (i % 2) ctx.arc(x, y - 10, 10, Math.PI / 2, -Math.PI * 0.8, true);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawGlow(ctx, b) {
   ring(ctx, b, 1.07);
   ctx.strokeStyle = '#a8322d';
