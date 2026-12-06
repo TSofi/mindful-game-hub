@@ -38,7 +38,7 @@ export const t = translator({
     codeAsk: 'Створити код відновлення?', codeWhy: 'Він поверне акаунт, якщо ти забудеш пароль.', codeReplaces: 'Попередній код одразу перестане працювати.',
     codeYes: 'Так, створити', codeNo: 'Ні', codeLater: 'Нічого страшного, це завжди можна зробити пізніше в налаштуваннях.',
     codeTitle: 'Твій код відновлення', codeHelp: 'Код діє, доки ти не створиш новий. Збережи його разом із ніком.', copy: 'Скопіювати', copied: 'Скопійовано', saveFile: 'Зберегти у файл',
-    mailTitle: 'Надішли код собі на пошту, щоб не загубити', mailTag: 'радимо', email: 'Пошта', emailAgain: 'Пошта ще раз', send: 'Надіслати', sent: 'Надіслано. Якщо листа немає, глянь у спам.', done: 'Готово',
+    mailTitle: 'Надішли код собі на пошту, щоб не загубити', mailTag: 'радимо', email: 'Пошта', send: 'Надіслати', sent: to => `Надіслано на ${to}. Лист приходить за хвилину або дві. Якщо його немає, глянь у спам.`, mailLocal: 'Це версія на твоєму комп’ютері. Листи звідси не надсилаються, бо пошта ще не підключена.', done: 'Готово',
 
     recallTitle: 'Пригадай нік', recallHelp: 'Нік складається з трьох англійських слів. Гра не знає, які з них твої, тому просто вибирай те, що здається знайомим.',
     recall: ['Який вигляд?', 'Який настрій?', 'Хто або що?'],
@@ -59,7 +59,7 @@ export const t = translator({
     errors: {
       offline: 'Немає зв’язку. Спробуй трохи пізніше.', wrong_login: 'Нік або пароль не підходить.', wrong_code: 'Нік або код не підходить.', wrong_password: 'Теперішній пароль не підходить.',
       short_password: 'Потрібно щонайменше 9 символів.', long_password: 'Пароль задовгий.', too_many: 'Забагато спроб. Зроби перерву й спробуй пізніше.', old_nickname: 'Цей нік уже не вільний. Ось інший.',
-      bad_nick: 'Не схоже на нік. Це три англійські слова, наприклад Fluffy Cheerful Cucumber.', bad_email: 'Перевір адресу пошти.', emails_differ: 'Адреси не збігаються.', mail_failed: 'Лист не надіслався. Код лишається тут, скопіюй його або спробуй ще раз.', old_code: 'Цей код уже не можна надіслати. Створи новий.',
+      bad_nick: 'Не схоже на нік. Це три англійські слова, наприклад Fluffy Cheerful Cucumber.', bad_email: 'Перевір адресу пошти.', mail_failed: 'Лист не надіслався. Код лишається тут, скопіюй його або спробуй ще раз.', old_code: 'Цей код уже не можна надіслати. Створи новий.',
       no_person: 'Людини з таким ніком немає.', yourself: 'Це твій нік.', own_invite: 'Це твоє власне запрошення. Надішли його другові.', already_friends: 'Ви вже друзі.', many_friends: 'Список друзів повний.', old_invite: 'Це запрошення вже не діє.', old_ask: 'Цей запит уже змінився.',
       have_pair: 'У тебе вже є пара.', they_have_pair: 'Ця людина вже має пару.', not_friends: 'Спершу треба бути друзями.', login: 'Треба увійти ще раз.', other_account: 'Тут уже інший акаунт. Увійди ще раз.', other: 'Щось не вийшло. Спробуй ще раз.',
     },
@@ -98,7 +98,7 @@ export const t = translator({
     codeAsk: 'Create a recovery code?', codeWhy: 'It brings your account back if you forget the password.', codeReplaces: 'The previous code stops working immediately.',
     codeYes: 'Yes, create it', codeNo: 'No', codeLater: 'No problem, you can always do this later in Settings.',
     codeTitle: 'Your recovery code', codeHelp: 'It works until you create a new one. Keep it together with your nickname.', copy: 'Copy', copied: 'Copied', saveFile: 'Save to a file',
-    mailTitle: "Send the code to your email so you don't lose it", mailTag: 'recommended', email: 'Email', emailAgain: 'Email again', send: 'Send', sent: 'Sent. If you cannot find it, check the spam folder.', done: 'Done',
+    mailTitle: "Send the code to your email so you don't lose it", mailTag: 'recommended', email: 'Email', send: 'Send', sent: to => `Sent to ${to}. It arrives in a minute or two. If it does not, check the spam folder.`, mailLocal: 'This is the version on your computer. It sends no emails, because email is not connected yet.', done: 'Done',
 
     recallTitle: 'Remember your nickname', recallHelp: 'A nickname is three words. This game does not know which ones are yours, so just pick what feels familiar.',
     recall: ['What look?', 'What feeling?', 'Who or what?'],
@@ -119,7 +119,7 @@ export const t = translator({
     errors: {
       offline: 'No connection. Try a little later.', wrong_login: 'The nickname or password does not match.', wrong_code: 'The nickname or code does not match.', wrong_password: 'The current password does not match.',
       short_password: 'At least 9 characters, please.', long_password: 'The password is too long.', too_many: 'Too many tries. Take a break and try later.', old_nickname: 'This nickname is no longer free. Here is another one.',
-      bad_nick: 'This does not look like a nickname. It is three words, like Fluffy Cheerful Cucumber.', bad_email: 'Check the email address.', emails_differ: 'The addresses are different.', mail_failed: 'The email was not sent. The code stays here: copy it or try again.', old_code: 'This code can no longer be sent. Create a new one.',
+      bad_nick: 'This does not look like a nickname. It is three words, like Fluffy Cheerful Cucumber.', bad_email: 'Check the email address.', mail_failed: 'The email was not sent. The code stays here: copy it or try again.', old_code: 'This code can no longer be sent. Create a new one.',
       no_person: 'Nobody has this nickname.', yourself: 'This is your own nickname.', own_invite: 'This is your own invite. Send it to a friend.', already_friends: 'You are already friends.', many_friends: 'The list of friends is full.', old_invite: 'This invite no longer works.', old_ask: 'This question has already changed.',
       have_pair: 'You already have a pair.', they_have_pair: 'This person already has a pair.', not_friends: 'You need to be friends first.', login: 'Please log in again.', other_account: 'Another account is open here. Please log in again.', other: 'Something went wrong. Try again.',
     },

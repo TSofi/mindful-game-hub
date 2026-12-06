@@ -29,7 +29,7 @@ if (read('buckwheat')) {
   write('finishes', read('days', []).map(day => ({ id: newId(), game: 'buckwheat', level: 1, day, at: new Date(`${day}T12:00`).getTime() })));
 }
 
-// ── Settings ──────────────────────────────────────────────────────
+// Settings
 function firstLang() {
   const langs = (globalThis.navigator?.languages || ['uk']).map(l => l.toLowerCase());
   return langs[0]?.startsWith('en') && !langs.some(l => l.startsWith('uk')) ? 'en' : 'ua';
@@ -59,7 +59,7 @@ globalThis.addEventListener?.('storage', e => {
   if (e.key === 'mgh:owner') tell('owner');
 });
 
-// ── Whose progress is in this browser: null is a guest, otherwise a nickname ──
+// Whose progress is in this browser: null is a guest, otherwise a nickname
 export const owner = () => read('owner');
 const BUNDLE = k => ['progress', 'days', 'finishes', 'friends', 'prefsChange', 'progressChange', 'code'].includes(k) || k.startsWith('save:');
 
@@ -81,7 +81,7 @@ export function changeOwner(to, mode = 'keep') {
   erase('expired');
 }
 
-// ── Progress ──────────────────────────────────────────────────────
+// Progress
 const ZERO = { bestScore: 0, bestLevel: 0, bestRow: 0 };
 export const progressOf = game => ({ ...ZERO, ...read('progress', {})[game] });
 export const hasProgress = () => read('finishes', []).length > 0 || keys().some(k => k.startsWith('save:'));
@@ -108,7 +108,7 @@ export function recordProgress(game, { score = 0, level = 0, row = 0, finished =
   progressChanged();
 }
 
-// ── Days ──────────────────────────────────────────────────────────
+// Days
 export const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const shift = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 

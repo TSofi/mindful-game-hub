@@ -93,7 +93,7 @@ export function createApp({ db, sendMail = null, secret, secure = true, now = ()
     return code;
   }
 
-  // ── Open to everybody ───────────────────────────────────────────
+  // Open to everybody
   const open = {
     async ping() { return { ok: true }; },
 
@@ -160,7 +160,7 @@ export function createApp({ db, sendMail = null, secret, secure = true, now = ()
     },
   };
 
-  // ── Only for a logged-in person ─────────────────────────────────
+  // Only for a logged-in person
   const own = {
     sync: ({ me, body }) => syncAccount(db, me, body, now()),
 

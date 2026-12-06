@@ -26,7 +26,7 @@ const sounds = {
 };
 
 export function mount(root, { onMenu }) {
-  // ── Page ────────────────────────────────────────────────────────
+  // Page
   const canvas = el('canvas', { role: 'img' });
   const hud = {
     menu: el('button.quiet', { onclick: () => onMenu() }), level: el('span.hud-level'), clock: el('span.hud-clock'),
@@ -41,7 +41,7 @@ export function mount(root, { onMenu }) {
   const stage = el('div.stage', {}, canvas, noteBox, panel);
   root.replaceChildren(el('div.buckwheat', {}, bar, stage));
 
-  // ── State ───────────────────────────────────────────────────────
+  // State
   const load = () => { const saved = read('save:buckwheat'); return L.validSave(saved) ? saved : null; };
   let s = load();
   let mode = 'panel';               // 'play' or 'panel'
@@ -61,7 +61,7 @@ export function mount(root, { onMenu }) {
     write('save:buckwheat', s);
   }
 
-  // ── Levels ──────────────────────────────────────────────────────
+  // Levels
   function begin(from) {
     s = L.startLevel({ ...from, timed: settings.timer, ratio: lay.area.w / lay.area.h });
     finishing = false;
@@ -143,7 +143,7 @@ export function mount(root, { onMenu }) {
     latePanel();
   }
 
-  // ── Clock: counts only while playing ────────────────────────────
+  // Clock: counts only while playing
   function tick() {
     const now = performance.now();
     if (mode === 'play' && s.status === 'play') {
@@ -159,7 +159,7 @@ export function mount(root, { onMenu }) {
   const ticker = setInterval(tick, 200);
   const clockText = () => { const n = L.secondsLeft(s); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
-  // ── Sorting ─────────────────────────────────────────────────────
+  // Sorting
   function land(g, bin) {
     body.delete(g.id);
     const r = L.sortGrain(s, g.id, bin);
@@ -193,7 +193,7 @@ export function mount(root, { onMenu }) {
     }
   }
 
-  // ── Hen ─────────────────────────────────────────────────────────
+  // Hen
   function callHen() { if (L.henCanCome(s) && !hen) henAt = Math.min(henAt, s.elapsed + 1200 + Math.random() * 5000); }
 
   function henSetsOff() {
@@ -230,7 +230,7 @@ export function mount(root, { onMenu }) {
     if (h.state === 'out' && (h.x < -h.size || h.x > lay.W + h.size)) { hen = null; if (finishing) finish(); }
   }
 
-  // ── Notes ───────────────────────────────────────────────────────
+  // Notes
   let noteKind = null;
   function showNote(content, ms, kind) {
     clearTimeout(noteTimer);
@@ -271,7 +271,7 @@ export function mount(root, { onMenu }) {
     wake();
   }
 
-  // ── Moving and drawing. The table is drawn only when something moves. ──
+  // Moving and drawing. The table is drawn only when something moves.
   function wake() { if (!raf && lay) { lastFrame = performance.now(); raf = requestAnimationFrame(frame); } }
 
   function frame(now) {
@@ -399,7 +399,7 @@ export function mount(root, { onMenu }) {
     ctx.globalAlpha = 1;
   }
 
-  // ── Hands ───────────────────────────────────────────────────────
+  // Hands
   const point = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
 
   canvas.addEventListener('pointerdown', e => {
@@ -463,7 +463,7 @@ export function mount(root, { onMenu }) {
     wake();
   }
 
-  // ── Panels ──────────────────────────────────────────────────────
+  // Panels
   function openPanel(draw) {
     showPanel = draw;
     panel.replaceChildren(el('div.sheet', {}, ...draw()));
@@ -531,7 +531,7 @@ export function mount(root, { onMenu }) {
     link(t('noTimer'), () => { setSetting('timer', false); begin(s.start); }),
   ]);
 
-  // ── Top line ────────────────────────────────────────────────────
+  // Top line
   function updateHud() {
     hud.menu.textContent = t('menu');
     hud.pause.textContent = t('pause');
@@ -547,7 +547,7 @@ export function mount(root, { onMenu }) {
 
   function refresh() { updateHud(); drawBase(); if (showPanel) openPanel(showPanel); }
 
-  // ── Size, tabs, start ───────────────────────────────────────────
+  // Size, tabs, start
   function resize() {
     const W = stage.clientWidth, H = stage.clientHeight;
     if (!W || !H || (lay && lay.W === W && lay.H === H)) return;

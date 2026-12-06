@@ -96,7 +96,7 @@ export function passwordPage() {
   }, old.box, pass.box), el('div.links', {}, link(t('forgotPassword'), '#code')));
 }
 
-// ── Recovery code: made only after a click, shown once, kept nowhere ──
+// Recovery code: made only after a click, shown once, kept nowhere
 export function codePage(first) {
   const out = () => (first ? afterLogin() : go('#settings'));
   const back = first ? [t('menu'), '#menu'] : [t('settings'), '#settings'];
@@ -106,16 +106,15 @@ export function codePage(first) {
 }
 
 function showCode({ code, mail }, back, out) {
-  const email = field(t('email'), { type: 'email', autocomplete: 'email' }), again = field(t('emailAgain'), { type: 'email', autocomplete: 'off' });
+  const email = field(t('email'), { type: 'email', autocomplete: 'email' });
   const state = el('p', { role: 'status' });
   const form = mail && netForm(t('send'), async () => {
     state.textContent = '';
     const address = email.input.value.trim();
-    if (address.toLowerCase() !== again.input.value.trim().toLowerCase()) throw new ApiError('emails_differ');
     await api('code/send', { code, email: address, lang: settings.lang });
-    email.input.value = again.input.value = '';
-    state.textContent = t('sent');
-  }, email.box, again.box);
+    email.input.value = '';
+    state.textContent = t('sent', address);
+  }, email.box);
   const save = () => {
     const url = URL.createObjectURL(new Blob([`Mindful Game Hub\n${showNick(owner())}\n${code}\n`], { type: 'text/plain' }));
     el('a', { href: url, download: 'mindful-game-hub-code.txt' }).click();
@@ -124,10 +123,11 @@ function showCode({ code, mail }, back, out) {
   page(t('codeTitle'), back, el('output.code', {}, code), el('p', {}, t('codeHelp')),
     el('div.buttons', {}, el('button.link', { onclick: async () => { if (await copy(code)) toast(t('copied')); } }, t('copy')), el('button.link', { onclick: save }, t('saveFile'))),
     mail && el('section.mail', {}, el('h2', {}, t('mailTitle')), el('p.small', {}, t('mailTag')), form, state, el('p.small', {}, t('privacy'))),
+    !mail && location.hostname === 'localhost' && el('p.notice', {}, t('mailLocal')),
     el('button.main', { onclick: out }, t('done')));
 }
 
-// ── Forgotten nickname: works only with the word lists, so it can't tell strangers anything ──
+// Forgotten nickname: works only with the word lists, so it can't tell strangers anything
 export function recallPage() {
   const words = [null, null, null];
   const step = i => {

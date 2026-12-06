@@ -2,7 +2,7 @@
 import { GAMES } from './games.js';
 import { changeOwner, erase, keepBest, owner, read, settings, takeSettings, write } from './store.js';
 
-// ── Connection ────────────────────────────────────────────────────
+// Connection
 let online = true;
 const listeners = new Set();
 export const isOnline = () => online;
@@ -42,7 +42,7 @@ export async function checkConnection() {
   } catch { setOnline(false); }
 }
 
-// ── Sending ───────────────────────────────────────────────────────
+// Sending
 async function outgoing() {
   const resumes = {};
   for (const g of GAMES) {
@@ -114,7 +114,7 @@ export function syncNow() {
   return running;
 }
 
-// ── Sending without the app (Chrome and Edge): the service worker takes it from IndexedDB ──
+// Sending without the app (Chrome and Edge): the service worker takes it from IndexedDB
 export async function leaveForWorker(payload) {
   try {
     const db = await new Promise((ok, no) => {
@@ -134,7 +134,7 @@ export async function leaveForWorker(payload) {
   } catch { /* this browser cannot do it: progress is sent when the app opens again */ }
 }
 
-// ── Coming and going ──────────────────────────────────────────────
+// Coming and going
 export async function enterAccount(nick, mode) {
   if (mode === 'bring') erase('prefsChange'); // the account's own settings win
   await leaveForWorker(null);

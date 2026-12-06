@@ -6,13 +6,13 @@ Works offline after the first visit.
 
 ## Run
 
-Needs Node 20 or newer.
+Needs Node 20.12 or newer.
 
 - `npm install`, once
 - `npm run dev`, then open http://localhost:4173
 - `npm test` runs the tests
 
-The local server keeps its own database in `.data/`. It sends no emails: the last one is in `.data/last-email.txt`.
+The local server keeps its own database in `.data/`. It sends emails only if `.env` has the two Resend variables.
 
 ## Deploy on Vercel
 

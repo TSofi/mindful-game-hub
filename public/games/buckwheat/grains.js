@@ -66,7 +66,7 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
     ctx.fill();
   }
 
-  // Main body — radial gradient for 3D look
+  // Main body: radial gradient for 3D look
   ctx.beginPath();
   buckwheatShape(pts, cr);
   const grd = ctx.createRadialGradient(-s*0.12, -s*0.18, 0, 0, 0, s*1.1);
@@ -108,7 +108,7 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
     ctx.globalAlpha = 1;
   }
 
-  // Mold spots — clipped to grain shape
+  // Mold spots: clipped to grain shape
   if (opts.moldPts) {
     ctx.save();
     ctx.beginPath(); buckwheatShape(pts, cr); ctx.clip();
@@ -125,7 +125,7 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
     ctx.restore();
   }
 
-  // Dark spot — makes spotted grain look almost good but has a flaw
+  // Dark spot: makes spotted grain look almost good but has a flaw
   if (opts.spotPos) {
     const sp = opts.spotPos;
     ctx.beginPath();

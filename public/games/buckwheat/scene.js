@@ -37,7 +37,8 @@ export function rimDistance(b, x, y) {
 
 /** A steady place for a grain inside a bowl, made from its number. */
 export function placeInside(b, id) {
-  const a = id * 2.39996, r = Math.sqrt(((id * 0.7548777 + 0.31) % 1) * 0.94 + 0.02) * 0.68;
+  const mix = k => { const v = Math.sin((id + 1) * k) * 43758.5453; return v - Math.floor(v); };
+  const a = mix(12.9898) * TAU, r = Math.sqrt(mix(78.233)) * 0.7;
   return { x: b.x + Math.cos(a) * b.rx * r, y: b.y + b.ry * 0.12 + Math.sin(a) * b.ry * r };
 }
 

@@ -2,10 +2,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.js';
 import { answer } from '../server/http.js';
+import { resendMail } from '../server/mail.js';
 import { localDb } from '../server/local-db.js';
 import { buildServiceWorker, publicDir } from './sw.mjs';
 
@@ -17,10 +18,13 @@ const TYPES = {
 const port = Number(process.argv[2] || process.env.PORT) || 4173;
 const data = fileURLToPath(new URL(port === 4173 ? '../.data/' : `../.data-${port}/`, import.meta.url));
 mkdirSync(data, { recursive: true });
-// A local database in .data/. Emails are not sent: the last one is in .data/last-email.txt, without the address.
+// A local database in .data/. Emails are really sent only when .env has the Resend key.
+const env = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(env)) process.loadEnvFile(env);
+const { RESEND_API_KEY, MAIL_FROM } = process.env;
 const app = createApp({
   db: await localDb(join(data, 'db')), secret: 'local', secure: false,
-  sendMail: async ({ subject, text }) => writeFileSync(join(data, 'last-email.txt'), `${subject}\n\n${text}\n`),
+  sendMail: RESEND_API_KEY && MAIL_FROM ? resendMail(RESEND_API_KEY, MAIL_FROM) : null,
 });
 
 createServer(async (req, res) => {

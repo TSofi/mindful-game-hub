@@ -19,7 +19,7 @@ let visit = 0;
 const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
 const langButton = spec => el(spec, { onclick: () => { setLang(); render(); } }, otherLang());
 
-// ── First page ────────────────────────────────────────────────────
+// First page
 function startPage() {
   const field = el('canvas.meadow', { 'aria-hidden': 'true' });
   root.replaceChildren(el('main.start', {}, field, langButton('button.quiet.lang'),
@@ -28,7 +28,7 @@ function startPage() {
   leave = growField(field);
 }
 
-// ── Menu ──────────────────────────────────────────────────────────
+// Menu
 function week() {
   if (settings.days === 'off') return null;
   const days = read('days', []);
@@ -75,7 +75,7 @@ function showUnsent() {
   if (note) note.hidden = isOnline() || !unsent();
 }
 
-// ── Settings ──────────────────────────────────────────────────────
+// Settings
 function choice(label, value, list, set, help) {
   return el('div.choice', {}, el('h2', {}, label), options(label, value, list, v => { set(v); render(); }), help && el('p.small', {}, help));
 }
@@ -119,7 +119,7 @@ function settingsPage() {
   if (shown === 'settings') window.scrollTo(0, y);
 }
 
-// ── Game ──────────────────────────────────────────────────────────
+// Game
 async function gamePage(game) {
   const mine = visit;
   write('open', game.id);
@@ -136,7 +136,7 @@ async function gamePage(game) {
   }
 }
 
-// ── Pages ─────────────────────────────────────────────────────────
+// Pages
 const PAGES = {
   menu: menuPage, settings: settingsPage, friends: friendsPage, join: joinPage, login: loginPage, recover: recoverPage, recall: recallPage,
   invite: invitePage, code: first => (owner() ? codePage(!!first) : loginPage()), password: () => (owner() ? passwordPage() : loginPage()),
@@ -170,7 +170,7 @@ if (!location.hash) {
 }
 window.addEventListener('hashchange', render);
 
-// ── Account and connection ────────────────────────────────────────
+// Account and connection
 const offlineLabel = el('p.offline', { role: 'status', hidden: true });
 document.body.append(offlineLabel);
 onConnection(now => {
@@ -202,7 +202,7 @@ render();
 checkConnection();
 syncNow();
 
-// ── Offline ───────────────────────────────────────────────────────
+// Offline
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
   navigator.serviceWorker.ready.then(() => {
