@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { daysInRow, progressOf, read, recordProgress, thisWeek } from '../public/js/store.js';
+import { changeOwner, daysInRow, progressOf, read, recordProgress, thisWeek } from '../public/js/store.js';
 import { plural } from '../public/js/i18n.js';
+import { fromResume, startLevel, toResume } from '../public/games/buckwheat/logic.js';
 import { GAMES } from '../public/js/games.js';
 import { buildServiceWorker } from '../scripts/sw.mjs';
 
@@ -26,7 +27,32 @@ test('a day counts only when a level is finished, best results never go down', (
   recordProgress('x', { score: 20, level: 2, row: 3, finished: true });
   recordProgress('x', { score: 20, level: 1, finished: true });
   assert.equal(read('days').length, 1);
-  assert.deepEqual(progressOf('x'), { bestScore: 50, bestLevel: 2, bestRow: 7, finished: 2 });
+  assert.deepEqual(progressOf('x'), { bestScore: 50, bestLevel: 2, bestRow: 7 });
+  assert.equal(read('finishes').length, 2);
+});
+
+test('guest and account progress stay apart, or go along when asked', () => {
+  const n = read('finishes').length;
+  changeOwner('a', 'keep');
+  assert.deepEqual(read('finishes', []), []);
+  recordProgress('x', { score: 999, level: 9, finished: true });
+  changeOwner(null, 'drop');
+  assert.equal(read('finishes').length, n);
+  assert.equal(progressOf('x').bestScore, 50);
+  changeOwner('b', 'bring');
+  assert.equal(read('finishes').length, n);
+  changeOwner(null, 'drop');
+  assert.deepEqual(read('finishes', []), []);
+});
+
+test('a game continues on another device from the beginning of its level', () => {
+  const s = startLevel({ level: 3, score: 200, row: 4, bestRow: 6 });
+  s.changed = 5;
+  s.score = 290;
+  assert.deepEqual(toResume(s), { at: 5, start: { level: 3, score: 200, row: 4, bestRow: 6 } });
+  const other = fromResume(toResume(s));
+  assert.deepEqual([other.level, other.score, other.changed, other.status], [3, 200, 5, 'play']);
+  assert.equal(toResume({ ...s, status: 'done' }).start.level, 4);
 });
 
 test('Ukrainian plurals', () => {

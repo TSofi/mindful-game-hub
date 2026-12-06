@@ -2,6 +2,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../server/app.js';
+import { answer } from '../server/http.js';
+import { localDb } from '../server/local-db.js';
 import { buildServiceWorker, publicDir } from './sw.mjs';
 
 const TYPES = {
@@ -9,12 +14,20 @@ const TYPES = {
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.woff2': 'font/woff2',
 };
-const port = Number(process.env.PORT) || 4173;
+const port = Number(process.argv[2] || process.env.PORT) || 4173;
+const data = fileURLToPath(new URL(port === 4173 ? '../.data/' : `../.data-${port}/`, import.meta.url));
+mkdirSync(data, { recursive: true });
+// A local database in .data/. Emails are not sent: the last one is in .data/last-email.txt, without the address.
+const app = createApp({
+  db: await localDb(join(data, 'db')), secret: 'local', secure: false,
+  sendMail: async ({ subject, text }) => writeFileSync(join(data, 'last-email.txt'), `${subject}\n\n${text}\n`),
+});
 
 createServer(async (req, res) => {
-  const send = (code, type, body) => res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(body);
+  const send = (code, type, body) => res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; base-uri 'none'" }).end(body);
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (path.startsWith('/api/')) return await answer(app, req, res, req.socket.remoteAddress);
     if (path === '/sw.js') return send(200, TYPES['.js'], buildServiceWorker());
     const file = normalize(join(publicDir, path === '/' ? 'index.html' : path));
     if (!file.startsWith(publicDir + sep)) return send(403, 'text/plain', 'Forbidden');

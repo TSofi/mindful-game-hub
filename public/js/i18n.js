@@ -15,8 +15,10 @@ export const translator = dict => (key, ...args) => {
 
 export const otherLang = () => (settings.lang === 'ua' ? 'English' : 'Українська');
 
+export const showLang = () => { document.documentElement.lang = settings.lang === 'ua' ? 'uk' : 'en'; };
+
 /** Without an argument: switch to the other language. */
 export function setLang(lang = settings.lang === 'ua' ? 'en' : 'ua') {
   setSetting('lang', lang);
-  document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
+  showLang();
 }

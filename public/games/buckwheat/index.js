@@ -42,8 +42,8 @@ export function mount(root, { onMenu }) {
   root.replaceChildren(el('div.buckwheat', {}, bar, stage));
 
   // ── State ───────────────────────────────────────────────────────
-  const saved = read('buckwheat');
-  let s = L.validSave(saved) ? saved : null;
+  const load = () => { const saved = read('save:buckwheat'); return L.validSave(saved) ? saved : null; };
+  let s = load();
   let mode = 'panel';               // 'play' or 'panel'
   let showPanel = null;             // draws the open panel again (language change)
   let ctx, grain, base, lay;
@@ -58,7 +58,7 @@ export function mount(root, { onMenu }) {
   function save() {
     if (!s) return;
     for (const g of s.grains) { const b = body.get(g.id); if (!g.bin && b) keepPlace(g, b); }
-    write('buckwheat', s);
+    write('save:buckwheat', s);
   }
 
   // ── Levels ──────────────────────────────────────────────────────
@@ -66,6 +66,7 @@ export function mount(root, { onMenu }) {
     s = L.startLevel({ ...from, timed: settings.timer, ratio: lay.area.w / lay.area.h });
     finishing = false;
     hen = null; henAt = Infinity; petals = []; crumbs = []; floats = [];
+    s.changed = Date.now();
     hideNote();
     place();
     play();
@@ -122,11 +123,12 @@ export function mount(root, { onMenu }) {
     tick();
     petals = []; crumbs = []; floats = [];
     L.finishLevel(s);
-    recordProgress('buckwheat', { score: s.score, level: s.level, row: s.bestRow, finished: true });
     mode = 'panel';
     hideNote();
     sounds.win();
+    s.changed = Date.now();
     save();
+    recordProgress('buckwheat', { score: s.score, level: s.level, row: s.bestRow, finished: true });
     updateHud();
     resultPanel();
   }
@@ -134,10 +136,10 @@ export function mount(root, { onMenu }) {
   function timeUp() {
     drop();
     s.status = 'late';
-    recordProgress('buckwheat', { score: s.score, row: s.bestRow });
     mode = 'panel';
     hideNote();
     save();
+    recordProgress('buckwheat', { score: s.score, row: s.bestRow });
     latePanel();
   }
 
@@ -162,6 +164,7 @@ export function mount(root, { onMenu }) {
     body.delete(g.id);
     const r = L.sortGrain(s, g.id, bin);
     if (!r) return;
+    s.changed = Date.now();
     const b = lay[bin];
     floats.push({ x: b.x, y: b.y - b.rx * 0.84, life: 1, text: r.right ? '+10' : r.points ? `−${-r.points}` : '·', color: r.right ? '#5b3a1c' : '#a8322d' });
     for (let i = 0; i < 6; i++) {
@@ -567,12 +570,25 @@ export function mount(root, { onMenu }) {
   watcher.observe(stage);
   document.fonts?.ready.then(() => lay && drawBase());
   updateHud();
-  if (!s) startPanel();
-  else if (s.status === 'done') resultPanel();
-  else if (s.status === 'late') latePanel();
-  else pausePanel();
+  const firstPanel = () => {
+    if (!s) startPanel();
+    else if (s.status === 'done') resultPanel();
+    else if (s.status === 'late') latePanel();
+    else pausePanel();
+  };
+  firstPanel();
 
   return {
+    playing: () => mode === 'play',
+    /** The saved game was replaced by a later one from another device. */
+    reload() {
+      s = load();
+      drag = null; hen = null; henAt = Infinity; petals = []; crumbs = []; floats = []; finishing = false;
+      hideNote();
+      if (lay) place();
+      updateHud();
+      firstPanel();
+    },
     unmount() {
       if (mode === 'play') { tick(); drop(); }
       save();

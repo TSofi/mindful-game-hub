@@ -1,12 +1,21 @@
 {
   "name": "mindful-game-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test": "node --test",
-    "build": "node scripts/sw.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "build": "node scripts/sw.mjs && node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

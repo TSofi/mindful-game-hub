@@ -152,6 +152,13 @@ export function restWatch() {
   };
 }
 
+/** What another device needs to continue: the beginning of the level, not every grain. */
+export function toResume(s) {
+  const next = s.status === 'done' ? { level: s.level + 1, score: s.score, row: s.row, bestRow: s.bestRow } : s.start;
+  return { at: s.changed || 0, start: next };
+}
+export const fromResume = r => ({ ...startLevel(r.start), changed: r.at });
+
 /** A saved game from the browser: use it only if it looks whole. */
 export function validSave(s) {
   return !!s && s.v === 1 && ['play', 'done', 'late'].includes(s.status) && Array.isArray(s.grains) && s.grains.length > 0
