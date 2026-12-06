@@ -8,7 +8,7 @@ const LOOKS = {
   pale:     { color: '#cdc49c', wrinkled: true },
   spotted:  { color: '#9a6424', hole: true },
   deformed: { color: '#9a6424', broken: true },
-  moldy:    { color: '#737a62' },
+  unripe:   { color: '#8fa052' },
 };
 
 const uneven = id => k => { const v = Math.sin((id + 1) * 91.7 + k * 47.3) * 24634.6345; return v - Math.floor(v); };
@@ -92,13 +92,6 @@ function drawSeed(g, x, y, s, lifted) {
       ctx.moveTo(-s * 0.6, i * s * 0.32 + (rnd(i + 12) - 0.5) * s * 0.3);
       ctx.quadraticCurveTo(0, i * s * 0.32 + s * 0.16, s * 0.6, i * s * 0.32 + (rnd(i + 15) - 0.5) * s * 0.3);
       ctx.stroke();
-    }
-  }
-
-  // Mold: soft whitish fluff with green inside
-  for (const m of g.mold ?? []) {
-    for (const [k, c] of [[2.3, 'rgba(206,214,192,0.55)'], [1.6, 'rgba(165,182,140,0.75)'], [0.8, 'rgba(84,108,66,0.8)']]) {
-      ctx.beginPath(); ctx.arc(m.dx * s, m.dy * s, m.r * s * k, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
     }
   }
 

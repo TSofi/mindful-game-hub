@@ -11,7 +11,7 @@ export const REST_AFTER = 17 * 60 * 1000;
 export const BREAK_LENGTH = 60 * 1000;
 
 export const GOOD_KINDS = ['good', 'light', 'large'];
-const BAD_KINDS = ['dark', 'pale', 'spotted', 'deformed', 'moldy'];
+const BAD_KINDS = ['dark', 'pale', 'spotted', 'deformed', 'unripe'];
 const DEBRIS = ['chunk', 'oat', 'petal'];
 export const ALL_KINDS = [...GOOD_KINDS, ...BAD_KINDS, ...DEBRIS];
 
@@ -27,7 +27,7 @@ export const isGood = kind => GOOD_KINDS.includes(kind);
 export const SACK = 5;
 const FIRST_SIZES = [11, 14, 17, 20, 28];
 const MORE = { new: 0, many: 0, wind: -4, order: 0, candle: -8, heap: 12 };
-const NEW = { 1: ['chunk', 'petal'], 2: ['dark'], 3: ['deformed'], 4: ['spotted'], 6: ['pale', 'oat'], 9: ['moldy'] };
+const NEW = { 1: ['chunk', 'petal'], 2: ['dark'], 3: ['deformed'], 4: ['spotted'], 6: ['pale', 'oat'], 9: ['unripe'] };
 const ORDERS = ['petal', 'oat', 'chunk'];
 
 export const placeInSack = level => ({ sack: Math.ceil(level / SACK), step: (level - 1) % SACK + 1 });
@@ -57,8 +57,8 @@ export const henChance = mistakes => (mistakes >= 4 ? 1 : [0, 0.25, 0.4, 0.6][mi
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
-/** Of every level, 35% goes into the bowl and 65% into the basket. */
-export const BOWL_SHARE = 0.35;
+/** Of every level, 65% goes into the bowl and 35% into the basket. */
+export const BOWL_SHARE = 0.65;
 
 function pickForBasket(level, task, rng) {
   // With an order, only things that cannot be mixed up with the wanted one.
@@ -77,13 +77,12 @@ function pickKinds(level, task, rng) {
 
 const SIZES = {
   good: [10, 13.5], light: [10, 13.5], large: [13, 16], dark: [9.5, 13.5], pale: [7.5, 9.5],
-  spotted: [10.5, 13.5], deformed: [10.5, 13.5], moldy: [9.5, 13.5], chunk: [8, 11], oat: [9, 11], petal: [8, 10],
+  spotted: [10.5, 13.5], deformed: [10.5, 13.5], unripe: [9.5, 13.5], chunk: [8, 11], oat: [9, 11], petal: [8, 10],
 };
 
 export function makeGrain(id, kind, rng = Math.random) {
   const [min, max] = SIZES[kind];
   const g = { id, kind, size: min + rng() * (max - min), angle: rng() * Math.PI * 2, x: 0.5, y: 0.5, bin: null };
-  if (kind === 'moldy') g.mold = Array.from({ length: 3 }, () => ({ dx: rng() - 0.5, dy: rng() - 0.5, r: 0.15 + rng() * 0.12 }));
   if (kind === 'spotted') g.spot = { dx: (rng() - 0.5) * 0.7, dy: (rng() - 0.5) * 0.7, r: 0.14 + rng() * 0.07 };
   if (kind === 'chunk') g.edge = Array.from({ length: 7 }, () => 0.65 + rng() * 0.4);
   return g;
@@ -217,6 +216,15 @@ export function toResume(s) {
   return { at: s.changed || 0, start: next };
 }
 export const fromResume = r => ({ ...startLevel(r.start), changed: r.at });
+
+/** Older saves have moldy grains; they are unripe ones now. */
+export function renewSave(s) {
+  const renew = x => { if (x?.kind === 'moldy') { x.kind = 'unripe'; delete x.mold; } };
+  if (Array.isArray(s?.grains)) s.grains.forEach(renew);
+  if (Array.isArray(s?.mistakes)) s.mistakes.forEach(renew);
+  if (Array.isArray(s?.task?.kinds)) s.task.kinds = s.task.kinds.map(k => (k === 'moldy' ? 'unripe' : k));
+  return s;
+}
 
 /** A saved game from the browser: use it only if it looks whole. */
 export function validSave(s) {

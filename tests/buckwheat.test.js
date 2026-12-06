@@ -138,7 +138,7 @@ test('levels come in sacks of five with a different task each', () => {
 });
 
 test('a new kind never comes before its level', () => {
-  const first = { chunk: 1, petal: 1, dark: 2, deformed: 3, spotted: 4, pale: 6, oat: 6, moldy: 9 };
+  const first = { chunk: 1, petal: 1, dark: 2, deformed: 3, spotted: 4, pale: 6, oat: 6, unripe: 9 };
   for (let l = 1; l <= 10; l++) for (let n = 0; n < 30; n++) {
     const s = L.startLevel({ level: l });
     for (const g of s.grains) assert.ok((first[g.kind] ?? 1) <= l, `${g.kind} in level ${l}`);
@@ -164,9 +164,19 @@ test('the wind brings some grains later, but never in level 1 or in a heap', () 
   assert.equal(L.left(s), 22);
 });
 
-test('35% of every level goes into the bowl, 65% into the basket', () => {
+test('65% of every level goes into the bowl, 35% into the basket', () => {
   for (let l = 1; l < 60; l++) {
     const s = L.startLevel({ level: l });
-    assert.equal(s.grains.filter(g => L.forBowl(s, g.kind)).length, Math.round(s.grains.length * 0.35));
+    assert.equal(s.grains.filter(g => L.forBowl(s, g.kind)).length, Math.round(s.grains.length * 0.65));
   }
+});
+
+test('an old save with moldy grains still opens', () => {
+  const s = L.startLevel({ level: 9 });
+  s.grains[0].kind = 'moldy';
+  s.task.kinds = ['moldy'];
+  s.mistakes = [{ id: 0, kind: 'moldy', cost: 5, at: 0, eaten: false }];
+  assert.ok(L.validSave(L.renewSave(s)));
+  assert.deepEqual([s.grains[0].kind, s.task.kinds[0], s.mistakes[0].kind], ['unripe', 'unripe', 'unripe']);
+  assert.equal(L.renewSave(null), null);
 });

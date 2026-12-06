@@ -43,7 +43,7 @@ export function mount(root, { onMenu }) {
   root.replaceChildren(el('div.buckwheat', {}, bar, stage));
 
   // State
-  const load = () => { const saved = read('save:buckwheat'); return L.validSave(saved) ? saved : null; };
+  const load = () => { const saved = L.renewSave(read('save:buckwheat')); return L.validSave(saved) ? saved : null; };
   let s = load();
   let mode = 'panel';               // 'play' or 'panel'
   let showPanel = null;             // draws the open panel again (language change)
