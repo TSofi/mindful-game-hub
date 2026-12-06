@@ -42,4 +42,4 @@ The local server keeps its own database in `.data/`. It sends emails only if `.e
 - `server/`: accounts, friends, pairs and sync; the same code runs online, locally and in tests
 - `starting-point/`: the first simple version of the game, kept for reference
 
-Fonts: Alegreya and Alegreya Sans, SIL Open Font License (`public/fonts/OFL.txt`).
+Font: Geist, SIL Open Font License (`public/fonts/OFL.txt`).

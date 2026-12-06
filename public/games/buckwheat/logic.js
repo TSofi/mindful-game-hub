@@ -20,7 +20,7 @@ export const isGood = kind => GOOD_KINDS.includes(kind);
 // Levels come in sacks of five, and every level in a sack is a different task:
 //   new    a kind of grain that was not there before
 //   many   one kind of bad grain comes more often than the others
-//   wind   gusts move the grains
+//   wind   gusts move the grains and bring new ones
 //   order  only one thing goes into the bowl today, and it is not buckwheat
 //   candle it is dark, the light follows the hand
 //   heap   everything lies in one pile, the end of the sack
@@ -44,6 +44,8 @@ export function levelSize(level) {
   const { sack, step } = placeInSack(level);
   return sack === 1 ? FIRST_SIZES[step - 1] : Math.min(48, 18 + sack * 4) + MORE[taskOf(level).type];
 }
+/** How many grains are not on the table yet: the wind brings them later. */
+const broughtByWind = (level, type, size) => (type === 'wind' ? Math.round(size * 0.45) : level > 1 && (type === 'new' || type === 'many') ? 4 : 0);
 /** 39 seconds for the 11 grains of level 1, 78 for the 26 of level 6. By candle everything is slower. */
 export const timeLimit = s => Math.round((39 + (s.grains.length - 11) * 2.6) * (s.task?.type === 'candle' ? 1.4 : 1));
 /** Does this kind go into the bowl in this level? */
@@ -55,15 +57,22 @@ export const henChance = mistakes => (mistakes >= 4 ? 1 : [0, 0.25, 0.4, 0.6][mi
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
-function pickKind(level, task, rng) {
-  if (task.want) {
-    if (rng() < 0.4) return task.want;
-    // Only things that cannot be mixed up with the wanted one.
-    return pick([...GOOD_KINDS, 'dark', ...(task.want === 'chunk' ? ['petal', 'oat'] : ['chunk'])], rng);
-  }
-  if (rng() >= 0.42 + Math.min(level - 1, 10) * 0.015) return pick(GOOD_KINDS, rng);
+/** Of every level, 35% goes into the bowl and 65% into the basket. */
+export const BOWL_SHARE = 0.35;
+
+function pickForBasket(level, task, rng) {
+  // With an order, only things that cannot be mixed up with the wanted one.
+  if (task.want) return pick([...GOOD_KINDS, 'dark', ...(task.want === 'chunk' ? ['petal', 'oat'] : ['chunk'])], rng);
   if (task.kinds && rng() < 0.5) return pick(task.kinds, rng);
   return pick(Object.keys(NEW).filter(l => l <= level).flatMap(l => NEW[l]), rng);
+}
+
+/** The kinds of a whole level in a random order. Every kind the level is about comes at least once. */
+function pickKinds(level, task, rng) {
+  const size = levelSize(level), bowl = Math.round(size * BOWL_SHARE), sure = task.kinds ?? [];
+  const kinds = Array.from({ length: size }, (_, i) => (i < bowl ? task.want ?? pick(GOOD_KINDS, rng) : sure[i - bowl] ?? pickForBasket(level, task, rng)));
+  for (let i = size - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  return kinds;
 }
 
 const SIZES = {
@@ -95,7 +104,7 @@ function scatter(grains, ratio, rng) {
 
 /** One pile in the middle of the table, thicker in its center. */
 function pile(grains, ratio, rng) {
-  const size = Math.sqrt(grains.length * 0.0035 / Math.PI), wide = Math.sqrt(ratio);
+  const size = Math.sqrt(grains.length * 0.0026 / Math.PI), wide = Math.sqrt(ratio);
   const inside = v => Math.max(0, Math.min(1, v));
   for (const g of grains) {
     const a = rng() * Math.PI * 2, r = size * rng() ** 0.65;
@@ -106,14 +115,14 @@ function pile(grains, ratio, rng) {
 
 export function startLevel({ level = 1, score = 0, row = 0, bestRow = 0, timed = false, ratio = 1 } = {}, rng = Math.random) {
   const task = taskOf(level);
-  const kinds = Array.from({ length: levelSize(level) }, () => pickKind(level, task, rng));
-  // At least two for the bowl, and at least one of every kind the level is about.
-  [task.want ?? 'good', task.want ?? 'light', ...(task.kinds ?? [task.want ? 'good' : 'dark'])].forEach((k, i) => { kinds[i] = k; });
+  const kinds = pickKinds(level, task, rng);
   const grains = kinds.map((kind, id) => makeGrain(id, kind, rng));
   if (task.type === 'heap') {
     pile(grains, ratio, rng);
     grains.sort(() => rng() - 0.5);
   } else scatter(grains, ratio, rng);
+  const later = broughtByWind(level, task.type, grains.length);
+  if (later) for (const g of grains.slice(-later)) g.away = true;
   return {
     v: 1, status: 'play', level, task, score, row, bestRow, timed, elapsed: 0, grains,
     start: { level, score, row, bestRow },
@@ -123,6 +132,7 @@ export function startLevel({ level = 1, score = 0, row = 0, bestRow = 0, timed =
 }
 
 export const left = s => s.grains.reduce((n, g) => n + (g.bin ? 0 : 1), 0);
+export const onTable = s => s.grains.reduce((n, g) => n + (g.bin || g.away ? 0 : 1), 0);
 export const secondsLeft = s => Math.max(0, Math.ceil(timeLimit(s) - s.elapsed / 1000));
 export const edible = s => s.mistakes.filter(m => !m.eaten);
 
@@ -164,9 +174,11 @@ export function mistakeNote(mistakes, want) {
 export const henCanCome = s => s.visits < henVisits(s.grains.length) && edible(s).length > 0;
 export const henDecides = (s, rng = Math.random) => henCanCome(s) && rng() < henChance(edible(s).length);
 
-/** The hen eats one mistake: its points come back and it no longer counts. */
-export function eatOne(s) {
-  const m = edible(s)[0];
+export const binOf = (s, id) => s.grains.find(g => g.id === id)?.bin;
+
+/** The hen eats one mistake, only from the bin she stands at: its points come back and it no longer counts. */
+export function eatOne(s, bin) {
+  const m = edible(s).find(x => !bin || binOf(s, x.id) === bin);
   if (!m) return null;
   m.eaten = true;
   s.score += m.cost;

@@ -1,15 +1,17 @@
-// Grain pictures. The drawing code comes from the first Buckwheat Sort.
+// Grain pictures. Every grain is a little uneven in its own way, made from its number, so it always looks the same.
 
 const LOOKS = {
-  good:     { color: '#9a6118', hl: 'rgba(215,168,65,0.4)' },
-  light:    { color: '#b07828', hl: 'rgba(230,190,80,0.4)' },
-  large:    { color: '#8a5515', hl: 'rgba(205,155,55,0.4)' },
-  dark:     { color: '#2a190b', hl: 'rgba(90,55,28,0.4)' },
-  pale:     { color: '#c9c08e', hl: 'rgba(238,228,175,0.6)', shriveled: true },
-  spotted:  { color: '#9a6118', hl: 'rgba(215,168,65,0.4)' },
-  deformed: { color: '#9a6118', hl: 'rgba(215,168,65,0.4)', broken: true },
-  moldy:    { color: '#5a6040', hl: 'rgba(118,128,82,0.42)' },
+  good:     { color: '#94602a' },
+  light:    { color: '#ad7a3c' },
+  large:    { color: '#82521f' },
+  dark:     { color: '#2b211b' },
+  pale:     { color: '#cdc49c', wrinkled: true },
+  spotted:  { color: '#94602a', hole: true },
+  deformed: { color: '#94602a', broken: true },
+  moldy:    { color: '#737a62' },
 };
+
+const uneven = id => k => { const v = Math.sin((id + 1) * 91.7 + k * 47.3) * 24634.6345; return v - Math.floor(v); };
 
 function lighten(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
@@ -27,145 +29,125 @@ function darken(hex, amount) {
 }
 
 export function grainPainter(ctx) {
-function buckwheatShape(pts, cr) {
-  const midX = (pts[2][0] + pts[0][0]) / 2;
-  const midY = (pts[2][1] + pts[0][1]) / 2;
-  ctx.moveTo(midX, midY);
-  for (let i = 0; i < 3; i++)
-    ctx.arcTo(pts[i][0], pts[i][1], pts[(i+1)%3][0], pts[(i+1)%3][1], cr);
+/** A seed with three ribs: soft uneven corners and slightly full sides. */
+function seedShape(pts) {
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  pts.forEach((p, i) => {
+    const before = pts[(i + 2) % 3], after = pts[(i + 1) % 3];
+    const from = mix(p, before, 0.2), to = mix(p, after, 0.2), end = mix(after, p, 0.2), middle = mix(p, after, 0.5);
+    if (i === 0) ctx.moveTo(...from);
+    ctx.quadraticCurveTo(...p, ...to);
+    ctx.quadraticCurveTo(middle[0] * 1.22, middle[1] * 1.22, ...end);
+  });
   ctx.closePath();
 }
 
-function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
-  opts = opts || {};
+function drawSeed(g, x, y, s, lifted) {
+  const look = LOOKS[g.kind], rnd = uneven(g.id), color = look.color;
+  const pts = [0, 1, 2].map(i => {
+    const a = i / 3 * Math.PI * 2 - Math.PI / 2 + (rnd(i) - 0.5) * 0.28, r = s * (0.98 + rnd(i + 3) * 0.2);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  const top = [(rnd(6) - 0.5) * s * 0.22, (rnd(7) - 0.5) * s * 0.22];
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle);
 
-  const s = size;
-  const pts = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
-    pts.push([Math.cos(a) * s, Math.sin(a) * s]);
-  }
+  // Shadow on the table, always to the same side
+  ctx.fillStyle = lifted ? 'rgba(22,25,29,0.14)' : 'rgba(22,25,29,0.13)';
+  ctx.save();
+  ctx.translate(s * (lifted ? 0.3 : 0.09), s * (lifted ? 0.5 : 0.16));
+  ctx.rotate(g.angle);
+  if (look.broken) { ctx.beginPath(); crack(rnd, s); ctx.clip(); }
+  ctx.beginPath(); seedShape(pts); ctx.fill();
+  ctx.restore();
 
-  // Broken: only a part of the grain is left, with a jagged edge
-  const jag = [[0.16, -1.5], [0.16, -0.62], [-0.02, -0.34], [0.26, -0.08], [0.02, 0.2], [0.24, 0.44], [0.14, 1.5]];
-  const jagLine = () => jag.forEach(([jx, jy]) => ctx.lineTo(jx * s, jy * s));
-  if (opts.broken) {
-    ctx.translate(s * 0.25, 0);
-    ctx.beginPath(); ctx.moveTo(-2 * s, -1.5 * s); jagLine(); ctx.lineTo(-2 * s, 1.5 * s); ctx.closePath();
-    ctx.clip();
-  }
-
-  const cr = s * 0.32;
-
-  // Lifted glow
-  if (lifted) {
-    const big = pts.map(([px,py]) => [px*1.38, py*1.38]);
-    ctx.beginPath(); buckwheatShape(big, cr * 1.38);
-    ctx.fillStyle = 'rgba(180,130,50,0.17)';
-    ctx.fill();
-  }
-
-  // Main body: radial gradient for 3D look
-  ctx.beginPath();
-  buckwheatShape(pts, cr);
-  const grd = ctx.createRadialGradient(-s*0.12, -s*0.18, 0, 0, 0, s*1.1);
-  grd.addColorStop(0,    lighten(color, 0.22));
-  grd.addColorStop(0.55, color);
-  grd.addColorStop(1,    darken(color, 0.22));
-  ctx.fillStyle = grd;
+  ctx.rotate(g.angle);
+  if (look.broken) { ctx.beginPath(); crack(rnd, s); ctx.clip(); }
+  ctx.beginPath(); seedShape(pts);
+  ctx.fillStyle = color;
   ctx.fill();
+  ctx.save();
+  ctx.clip();
 
-  // Edge
-  ctx.strokeStyle = darken(color, 0.32);
-  ctx.lineWidth = lifted ? 1.4 : 0.9;
-  ctx.stroke();
-
-  // 3 ridge lines (buckwheat facets)
-  ctx.globalAlpha = 0.28;
-  for (let i = 0; i < 3; i++) {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(pts[i][0] * 0.6, pts[i][1] * 0.6);
-    ctx.strokeStyle = darken(color, 0.28);
-    ctx.lineWidth = 0.75;
-    ctx.stroke();
-  }
+  // Three sides of the seed catch the light differently
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % 3], a = Math.atan2(p[1] + q[1], p[0] + q[0]) + g.angle;
+    const bright = Math.cos(a + 2.2) * 0.1;
+    ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(p[0] * 1.6, p[1] * 1.6); ctx.lineTo(q[0] * 1.6, q[1] * 1.6); ctx.closePath();
+    ctx.fillStyle = bright > 0 ? lighten(color, bright) : darken(color, -bright * 0.8);
+    ctx.fill();
+  });
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = lighten(color, 0.16);
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = s * 0.07;
+  for (const p of pts) { ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(p[0] * 0.86, p[1] * 0.86); ctx.stroke(); }
   ctx.globalAlpha = 1;
 
-  // Wrinkle lines for shriveled grains
-  if (opts.shriveled) {
-    ctx.globalAlpha = 0.28;
-    ctx.strokeStyle = darken(color, 0.4);
-    ctx.lineWidth = 0.55;
+  if (look.wrinkled) {
+    ctx.strokeStyle = 'rgba(110,98,62,0.45)';
+    ctx.lineWidth = s * 0.07;
     for (let i = -1; i <= 1; i++) {
-      const yo = i * s * 0.3;
       ctx.beginPath();
-      ctx.moveTo(-s*0.46, yo + Math.sin(i*1.8)*s*0.1);
-      ctx.quadraticCurveTo(0, yo + s*0.15, s*0.46, yo - Math.sin(i*1.8)*s*0.1);
+      ctx.moveTo(-s * 0.6, i * s * 0.32 + (rnd(i + 12) - 0.5) * s * 0.3);
+      ctx.quadraticCurveTo(0, i * s * 0.32 + s * 0.16, s * 0.6, i * s * 0.32 + (rnd(i + 15) - 0.5) * s * 0.3);
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
   }
 
-  // Mold spots: clipped to grain shape
-  if (opts.moldPts) {
-    ctx.save();
-    ctx.beginPath(); buckwheatShape(pts, cr); ctx.clip();
-    opts.moldPts.forEach(p => {
+  // Mold: soft whitish fluff with green inside
+  for (const m of g.mold ?? []) {
+    for (const [k, c] of [[2.3, 'rgba(206,214,192,0.55)'], [1.6, 'rgba(165,182,140,0.75)'], [0.8, 'rgba(84,108,66,0.8)']]) {
+      ctx.beginPath(); ctx.arc(m.dx * s, m.dy * s, m.r * s * k, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+    }
+  }
+
+  // An uneven hole eaten by a bug, with a darker stain around it
+  if (look.hole) {
+    const hx = (g.spot?.dx ?? 0) * s * 0.4, hy = (g.spot?.dy ?? 0) * s * 0.4;
+    const blob = r => {
       ctx.beginPath();
-      ctx.arc(p.dx * s, p.dy * s, p.r * s, 0, Math.PI*2);
-      ctx.fillStyle = 'rgba(50,105,18,0.80)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(p.dx*s - p.r*s*0.28, p.dy*s - p.r*s*0.22, p.r*s*0.38, 0, Math.PI*2);
-      ctx.fillStyle = 'rgba(105,158,42,0.55)';
-      ctx.fill();
-    });
-    ctx.restore();
-  }
-
-  // Dark hole with a light rim, always well inside the grain
-  if (opts.spotPos) {
-    const sp = opts.spotPos, hx = sp.dx * s * 0.45, hy = sp.dy * s * 0.45;
-    ctx.beginPath();
-    ctx.arc(hx, hy, s * 0.31, 0, Math.PI*2);
-    ctx.fillStyle = '#e8c98c';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(hx, hy, s * 0.22, 0, Math.PI*2);
-    ctx.fillStyle = '#140a04';
-    ctx.fill();
-  }
-
-  // The pale inside along the broken edge
-  if (opts.broken) {
-    ctx.beginPath(); buckwheatShape(pts, cr); ctx.clip();
+      for (let i = 0; i < 9; i++) {
+        const a = i / 9 * Math.PI * 2, k = r * s * (0.9 + rnd(20 + i) * 0.22);
+        ctx.lineTo(hx + Math.cos(a) * k * 1.15, hy + Math.sin(a) * k * 0.9);
+      }
+      ctx.closePath();
+    };
     ctx.lineJoin = 'round';
-    ctx.beginPath(); jagLine();
-    ctx.strokeStyle = '#fbf0d4'; ctx.lineWidth = s * 0.44; ctx.stroke();
-    ctx.strokeStyle = darken(color, 0.32); ctx.lineWidth = lifted ? 2.8 : 2; ctx.stroke();
+    blob(0.44); ctx.fillStyle = 'rgba(52,28,10,0.45)'; ctx.fill();
+    blob(0.33); ctx.fillStyle = '#150d08'; ctx.fill();
   }
 
-  // Specular highlight
-  if (!opts.spotPos && !opts.broken) {
-    ctx.beginPath();
-    ctx.arc(-s*0.12, -s*0.2, s*0.12, 0, Math.PI*2);
-    ctx.fillStyle = hl;
-    ctx.fill();
+  // The floury inside along the break
+  if (look.broken) {
+    ctx.lineJoin = 'round';
+    for (const [w, c] of [[0.66, darken(color, 0.14)], [0.54, '#e6d8ba'], [0.16, '#cbb88e']]) {
+      ctx.beginPath(); crackLine(rnd, s); ctx.strokeStyle = c; ctx.lineWidth = s * w; ctx.stroke();
+    }
   }
+  ctx.restore();
 
+  ctx.beginPath(); seedShape(pts);
+  ctx.strokeStyle = darken(color, 0.2);
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = Math.max(0.6, s * 0.045);
+  ctx.stroke();
   ctx.restore();
 }
+
+/** Where a broken grain ends: an uneven line, different for every grain. */
+function crackLine(rnd, s) {
+  const ys = [-1.6, -0.7, -0.38, -0.05, 0.3, 0.62, 1.6];
+  ys.forEach((cy, i) => ctx.lineTo(s * (0.26 + (rnd(30 + i) - 0.5) * 0.26 + cy * (rnd(40) - 0.5) * 0.5), s * cy));
+}
+function crack(rnd, s) { ctx.moveTo(-2 * s, -1.6 * s); crackLine(rnd, s); ctx.lineTo(-2 * s, 1.6 * s); ctx.closePath(); }
 
 function drawOat(x, y, size, angle, lifted) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
 
-  const w = size * 1.35, h = size * 0.72;
+  const w = size * 1.2, h = size * 0.72;
 
   if (lifted) {
     ctx.beginPath();
@@ -252,30 +234,43 @@ function petalPath(len, wid) {
 }
 
 
+/** A small stone with worn corners. */
 function drawChunk(x, y, size, angle, lifted, edge) {
+  const pts = edge.map((r, i) => { const a = i / edge.length * Math.PI * 2; return [Math.cos(a) * r * size * 1.08, Math.sin(a) * r * size * 0.88]; });
+  const shape = () => {
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const a = pts.at(i - 1), b = pts[(i + 1) % pts.length];
+      const from = [p[0] + (a[0] - p[0]) * 0.36, p[1] + (a[1] - p[1]) * 0.36], to = [p[0] + (b[0] - p[0]) * 0.36, p[1] + (b[1] - p[1]) * 0.36];
+      ctx.lineTo(...from);
+      ctx.quadraticCurveTo(...p, ...to);
+    });
+    ctx.closePath();
+  };
   ctx.save();
   ctx.translate(x, y);
+  ctx.save();
+  ctx.translate(size * (lifted ? 0.3 : 0.09), size * (lifted ? 0.5 : 0.16));
   ctx.rotate(angle);
-  ctx.beginPath();
-  edge.forEach((r, i) => {
-    const a = i / edge.length * Math.PI * 2;
-    ctx.lineTo(Math.cos(a) * r * size, Math.sin(a) * r * size * 0.85);
-  });
-  ctx.closePath();
-  if (lifted) {
-    ctx.lineWidth = size * 0.5;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(140,120,90,0.22)';
-    ctx.stroke();
-  }
-  const grd = ctx.createRadialGradient(-size * 0.3, -size * 0.3, 0, 0, 0, size * 1.1);
-  grd.addColorStop(0, '#b9b0a2');
-  grd.addColorStop(1, '#7d7466');
+  shape();
+  ctx.fillStyle = 'rgba(22,25,29,0.14)';
+  ctx.fill();
+  ctx.restore();
+  ctx.rotate(angle);
+  shape();
+  const lx = Math.cos(-2.2 - angle) * size * 0.5, ly = Math.sin(-2.2 - angle) * size * 0.5;
+  const grd = ctx.createRadialGradient(lx, ly, 0, lx, ly, size * 1.7);
+  grd.addColorStop(0, '#b3b5b6');
+  grd.addColorStop(0.6, '#8b8e90');
+  grd.addColorStop(1, '#66696c');
   ctx.fillStyle = grd;
   ctx.fill();
-  ctx.strokeStyle = '#5f5649';
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
+  ctx.clip();
+  edge.forEach((r, i) => {
+    const a = i * 2.4 + r * 9, d = size * (0.15 + (r - 0.65) * 1.5);
+    ctx.fillStyle = i % 2 ? 'rgba(60,62,65,0.4)' : 'rgba(235,237,239,0.4)';
+    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, size * 0.06, 0, Math.PI * 2); ctx.fill();
+  });
   ctx.restore();
 }
 
@@ -285,9 +280,6 @@ return function drawGrain(g, x, y, scale, lifted = false) {
   if (g.kind === 'oat') return drawOat(x, y, size, g.angle, lifted);
   if (g.kind === 'petal') return drawPetal(x, y, size * 1.25, g.angle, lifted);
   if (g.kind === 'chunk') return drawChunk(x, y, size, g.angle, lifted, g.edge);
-  const look = LOOKS[g.kind];
-  drawBuckwheat(x, y, size, g.angle, look.color, look.hl, lifted, {
-    shriveled: look.shriveled, broken: look.broken, moldPts: g.mold, spotPos: g.spot,
-  });
+  drawSeed(g, x, y, size, lifted);
 };
 }

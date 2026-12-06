@@ -155,3 +155,18 @@ test('an order: only the wanted thing goes into the bowl, the hint says so', () 
   assert.deepEqual(last.note, { type: 'order', want: 'petal' });
   assert.equal(L.sortGrain(s, 5, 'basket').right, false);
 });
+
+test('the wind brings some grains later, but never in level 1 or in a heap', () => {
+  const away = level => L.startLevel({ level }).grains.filter(g => g.away).length;
+  assert.deepEqual([1, 2, 5, 7, 8, 11, 14, 15].map(away), [0, 4, 0, 10, 0, 4, 0, 0]);
+  const s = L.startLevel({ level: 7 });
+  assert.equal(L.onTable(s), 12);
+  assert.equal(L.left(s), 22);
+});
+
+test('35% of every level goes into the bowl, 65% into the basket', () => {
+  for (let l = 1; l < 60; l++) {
+    const s = L.startLevel({ level: l });
+    assert.equal(s.grains.filter(g => L.forBowl(s, g.kind)).length, Math.round(s.grains.length * 0.35));
+  }
+});

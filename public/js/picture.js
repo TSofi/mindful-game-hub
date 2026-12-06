@@ -19,7 +19,7 @@ const PATHS = {
   hen: 'M3 8c2 4 6 4 9 1l2-5q3-2 5 1l3 2-3 1c1 7-3 11-8 11C5 19 3 14 3 8ZM10 19v4M14 19v4M17 6v.1',
 };
 
-function icon(name, ink = '#fff8ec') {
+function icon(name, ink = '#ffffff') {
   const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
   for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: ink, 'stroke-width': 1.9, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
   path.setAttribute('d', PATHS[name]);

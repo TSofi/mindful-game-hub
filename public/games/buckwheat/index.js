@@ -4,7 +4,7 @@ import { otherLang, setLang } from '../../js/i18n.js';
 import { tone } from '../../js/sound.js';
 import { grainPainter } from './grains.js';
 import * as L from './logic.js';
-import { drawBasket, drawBowl, drawDark, drawFlowerPetal, drawGlow, drawHen, drawLinen, drawWind, layout, placeInside, rimDistance } from './scene.js';
+import { darkFrom, drawBasket, drawBowl, drawDark, drawFlowerPetal, drawHen, drawTable, drawWind, layout, placeInside, rimDistance } from './scene.js';
 import { t } from './text.js';
 
 const NEAR = 38;          // about 1 cm: closer than this, a grain falls in by itself
@@ -50,6 +50,7 @@ export function mount(root, { onMenu }) {
   let ctx, grain, base, lay;
   let body = new Map();             // grain id -> moving part { x, y, vx, vy, to, fall }
   let drag = null, hen = null, henAt = Infinity, petals = [], crumbs = [], floats = [];
+  let bite = null;                  // the grain on its way to the beak
   let gust = null, gustAt = 0, gustDir = 1; // wind levels
   let light = null;                 // candle levels: where the hand is
   let finishing = false, noteTimer = 0, noteLeft = 0, noteShownAt = 0;
@@ -73,7 +74,7 @@ export function mount(root, { onMenu }) {
     hideNote();
     place();
     play();
-    floats.push({ x: lay.W / 2, y: lay.area.y + lay.area.h * 0.45, life: 2.2, text: taskText(s.level, s.task)[0], color: '#a8322d', big: true });
+    floats.push({ x: lay.W / 2, y: lay.area.y + 40, life: 2.2, text: taskText(s.level, s.task)[0], color: '#16191d', big: true });
     save();
   }
 
@@ -81,11 +82,11 @@ export function mount(root, { onMenu }) {
   function place() {
     if (s) lay = layout(lay.W, lay.H, s.grains.length);
     light = { x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h / 2 };
-    gust = null;
-    gustAt = (s?.elapsed ?? 0) + 3000;
+    gust = bite = null;
+    gustAt = (s?.elapsed ?? 0) + (s?.task?.type === 'wind' ? 3000 : 6000);
     body = new Map();
     if (s) for (const g of s.grains) {
-      if (g.bin) continue;
+      if (g.bin || g.away) continue;
       g.x = Math.max(0, Math.min(1, g.x));
       g.y = Math.max(0, Math.min(1, g.y));
       body.set(g.id, { ...px(g), vx: 0, vy: 0 });
@@ -160,23 +161,29 @@ export function mount(root, { onMenu }) {
         if (!finishing && L.secondsLeft(s) <= 0) { lastTick = now; return timeUp(); }
       }
       if (s.elapsed >= henAt && !hen) henSetsOff();
-      if (s.task?.type === 'wind' && s.elapsed >= gustAt && !finishing) blow();
+      if (s.elapsed >= gustAt && !finishing && (s.task?.type === 'wind' || s.grains.some(g => g.away))) blow();
     }
     lastTick = now;
   }
   const ticker = setInterval(tick, 200);
   const clockText = () => { const n = L.secondsLeft(s); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
-  /** The wind slides resting grains along the table, now one way, now the other, never into the bowls. */
+  /** The wind brings new grains and stones. In wind levels it also slides the resting ones, never into the bowls. */
   function blow() {
     gustAt = s.elapsed + GUST_EVERY + Math.random() * 2500;
     gustDir = -gustDir;
     const a = lay.area, far = a.w * (calmMotion() ? 0.1 : 0.24);
     const inside = (v, from, size) => (v < from ? from + Math.random() * size * 0.15 : v > from + size ? from + size - Math.random() * size * 0.15 : v);
-    for (const [id, b] of body) {
+    if (s.task?.type === 'wind') for (const [id, b] of body) {
       if (b.fall || b.vx || b.vy || drag?.id === id) continue;
       b.to = { x: inside(b.x + gustDir * far * (0.5 + Math.random()), a.x, a.w), y: inside(b.y + (Math.random() - 0.5) * a.h * 0.2, a.y, a.h), slow: true };
     }
+    for (const g of s.grains.filter(g => g.away).slice(0, 4)) {
+      delete g.away;
+      const end = px(g), far = 30 + Math.random() * lay.W * 0.25;
+      body.set(g.id, { x: gustDir > 0 ? -far : lay.W + far, y: end.y + (Math.random() - 0.5) * 120, vx: 0, vy: 0, to: { ...end, slow: true } });
+    }
+    updateHud();
     if (!calmMotion()) gust = { t: 0, dir: gustDir };
     wake();
   }
@@ -188,7 +195,7 @@ export function mount(root, { onMenu }) {
     if (!r) return;
     s.changed = Date.now();
     const b = lay[bin];
-    floats.push({ x: b.x, y: b.y - b.rx * 0.84, life: 1, text: r.right ? '+10' : r.points ? `−${-r.points}` : '·', color: r.right ? '#5b3a1c' : '#a8322d' });
+    floats.push({ x: b.x, y: b.y - b.rx * 0.84, life: 1, text: r.right ? '+10' : r.points ? `−${-r.points}` : '·', color: r.right ? '#16191d' : '#6d757e' });
     for (let i = 0; i < 6; i++) {
       const a = -Math.PI * Math.random();
       crumbs.push({ x: b.x, y: b.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 110, life: 1 });
@@ -201,16 +208,17 @@ export function mount(root, { onMenu }) {
     updateHud();
     save();
     if (L.left(s) === 0) finish();
+    else if (L.onTable(s) === 0) gustAt = Math.min(gustAt, s.elapsed + 300); // an empty table does not wait long
   }
 
   function celebrate(n) {
     sounds.ten();
-    floats.push({ x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h * 0.45, life: 1.7, text: t('row', n), color: '#a8322d', big: true });
+    floats.push({ x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h * 0.45, life: 1.7, text: t('row', n), color: '#16191d', big: true });
     if (calmMotion()) return;
     for (let i = 0; i < 46; i++) {
       petals.push({
         x: Math.random() * lay.W, y: -20 - Math.random() * lay.H * 0.5, s: 5 + Math.random() * 6, a: Math.random() * 6,
-        v: 110 + Math.random() * 90, w: Math.random() * 6, life: 1, c: Math.random() < 0.6 ? '#fffaf4' : '#f3c9c6',
+        v: 110 + Math.random() * 90, w: Math.random() * 6, life: 1, c: Math.random() < 0.6 ? '#ffffff' : '#d3dae0',
       });
     }
   }
@@ -222,15 +230,27 @@ export function mount(root, { onMenu }) {
     henAt = Infinity;
     if (!L.henCanCome(s)) { if (finishing) finish(); return; }
     s.visits++;
-    const first = s.grains.find(g => g.id === L.edible(s)[0].id);
-    const b = lay[first.bin], side = first.bin === 'bowl' ? -1 : 1;
-    const size = Math.max(84, b.rx * 1.15);
-    hen = {
-      x: side < 0 ? -size : lay.W + size, y: b.y + b.deep * 0.75, size, side, dir: -side,
-      stop: b.x - side * (b.rx + size * 0.34), state: 'in', step: 0, peck: 0, time: 0, eaten: 0,
-    };
+    const bin = L.binOf(s, L.edible(s)[0].id), size = Math.max(84, lay[bin].rx * 1.15);
+    hen = { x: bin === 'bowl' ? -size : lay.W + size, size, step: 0, peck: 0, eaten: 0 };
+    henGoes(bin);
     sounds.cluck();
     wake();
+  }
+
+  /** She walks to the inner side of the bowl or the basket. */
+  function henGoes(bin) {
+    const b = lay[bin], side = bin === 'bowl' ? -1 : 1, stop = b.x - side * (b.rx + hen.size * 0.34);
+    Object.assign(hen, { bin, side, stop, y: b.y + b.deep * 0.75, dir: Math.sign(stop - hen.x) || 1, state: 'in', time: 0, pecks: 0, peck: 0 });
+  }
+
+  /** The grain flies from its place in the bowl to the beak. */
+  function henEats() {
+    const m = L.eatOne(s, hen.bin);
+    const from = placeInside(lay[hen.bin], m.id);
+    bite = { g: s.grains.find(g => g.id === m.id), from, to: { x: hen.x + hen.side * hen.size * 0.6, y: hen.y - hen.size * 0.22 }, t: 0 };
+    hen.eaten++;
+    hen.pecks++;
+    drawBase(); updateHud(); save();
   }
 
   function moveHen(dt) {
@@ -240,9 +260,13 @@ export function mount(root, { onMenu }) {
       h.dir = h.side;
       const phase = h.time / 0.55;
       h.peck = Math.max(0, Math.sin((phase % 1) * Math.PI));
-      if (phase >= h.eaten + 0.5) {
-        if (h.eaten < L.HEN_EATS && L.eatOne(s)) { h.eaten++; sounds.peck(); drawBase(); updateHud(); save(); }
-        else { h.state = 'out'; h.time = 0; h.peck = 0; sounds.cluck(); }
+      if (phase >= h.pecks + 0.15) {
+        const rest = h.eaten < L.HEN_EATS ? L.edible(s).map(m => L.binOf(s, m.id)) : [];
+        if (rest.includes(h.bin)) henEats();
+        else if (phase >= h.pecks + 0.3) {
+          if (rest.length) henGoes(rest[0]); // mistakes are left on the other side
+          else { h.state = 'out'; h.time = 0; h.peck = 0; sounds.cluck(); }
+        } else h.peck = 0;
       }
       return;
     }
@@ -348,6 +372,7 @@ export function mount(root, { onMenu }) {
       } else if (b.to) {
         moving = true;
         const k = 1 - Math.exp((b.to.slow ? -2.4 : -7) * dt);
+        if (b.to.slow) g.angle += (b.to.x - b.x) * k * 0.012;
         b.x += (b.to.x - b.x) * k;
         b.y += (b.to.y - b.y) * k;
         if (Math.hypot(b.to.x - b.x, b.to.y - b.y) < 0.6) { const blown = b.to.slow; b.to = null; if (blown) slideFromNote(); }
@@ -355,6 +380,7 @@ export function mount(root, { onMenu }) {
     }
     for (const [g, bin] of landed) land(g, bin);
     if (hen) { moveHen(dt); moving = true; }
+    if (bite) { bite.t += dt / 0.19; moving = true; if (bite.t >= 1) { bite = null; sounds.peck(); } }
     if (gust) { gust.t += dt / 1.8; moving = true; if (gust.t >= 1) gust = null; }
     petals = petals.filter(p => {
       p.w += dt * 2; p.y += p.v * dt; p.x += Math.sin(p.w) * 50 * dt; p.a += dt * 1.6;
@@ -379,7 +405,7 @@ export function mount(root, { onMenu }) {
   function drawBase() {
     if (!base) return;
     const c = fitCanvas(base, lay.W, lay.H), paint = grainPainter(c);
-    drawLinen(c, lay);
+    drawTable(c, lay);
     const eaten = new Set(s ? s.mistakes.filter(m => m.eaten).map(m => m.id) : []);
     for (const bin of ['bowl', 'basket']) {
       const b = lay[bin], inside = s ? s.grains.filter(g => g.bin === bin && !eaten.has(g.id)) : [];
@@ -387,9 +413,9 @@ export function mount(root, { onMenu }) {
       (bin === 'bowl' ? drawBowl : drawBasket)(c, b, () => {
         for (const g of inside) { const p = placeInside(b, g.id); paint(g, p.x, p.y, small); }
       });
-      c.font = `${lay.wide ? 19 : 16}px "Alegreya Sans", sans-serif`;
+      c.font = `${lay.wide ? 17 : 15}px Geist, sans-serif`;
       c.textAlign = 'center';
-      c.fillStyle = '#4a2f18';
+      c.fillStyle = '#59616a';
       c.fillText(`${binName(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
     }
     wake();
@@ -406,10 +432,10 @@ export function mount(root, { onMenu }) {
       if (drag?.id === g.id) { held = g; continue; }
       grain(g, b.x, b.y, b.fall ? lay.scale * (1 - b.fall.t * 0.2) : lay.scale);
     }
+    if (bite) grain(bite.g, bite.from.x + (bite.to.x - bite.from.x) * bite.t, bite.from.y + (bite.to.y - bite.from.y) * bite.t, Math.min(lay.scale * 0.8, lay.bowl.rx / 78) * (1 - bite.t * 0.3));
     if (hen) drawHen(ctx, hen);
     if (held) {
-      const b = body.get(held.id), bin = nearBin(b.x, b.y);
-      if (bin) drawGlow(ctx, lay[bin]);
+      const b = body.get(held.id);
       grain(held, b.x, b.y, lay.scale * 1.12, true);
     }
     if (gust) drawWind(ctx, lay, gust);
@@ -419,9 +445,8 @@ export function mount(root, { onMenu }) {
     ctx.textAlign = 'center';
     for (const p of floats) {
       ctx.globalAlpha = Math.min(1, p.life * 1.6);
-      ctx.font = p.big ? 'italic 500 46px Alegreya, serif' : '700 20px "Alegreya Sans", sans-serif';
-      ctx.fillStyle = s.task?.type === 'candle' && !finishing ? '#f6dfae' : p.color;
-      if (p.big) ctx.font = `italic 500 ${Math.min(46, lay.W / 9)}px Alegreya, serif`;
+      ctx.font = p.big ? `500 ${Math.min(40, lay.W / 11)}px Geist, sans-serif` : '600 18px Geist, sans-serif';
+      ctx.fillStyle = s.task?.type === 'candle' && !finishing && Math.hypot(p.x - light.x, p.y - light.y) > darkFrom(lay) ? '#ffffff' : p.color;
       ctx.fillText(p.text, p.x, p.y);
     }
     ctx.globalAlpha = 1;
@@ -593,7 +618,7 @@ export function mount(root, { onMenu }) {
     if (s?.timed) hud.clock.textContent = clockText();
     hud.score.textContent = s ? s.score : 0;
     hud.scoreLabel.textContent = t('score');
-    hud.left.textContent = s ? L.left(s) : 0;
+    hud.left.textContent = s ? L.onTable(s) : 0;
     hud.leftLabel.textContent = t('left');
     canvas.setAttribute('aria-label', t('table'));
   }
