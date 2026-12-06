@@ -12,4 +12,12 @@ export const GAMES = [
     sync: () => import('../games/buckwheat/logic.js'),
     cover: () => import('../games/buckwheat/cover.js'),
   },
+  {
+    id: 'peas',
+    title: { ua: 'Горох', en: 'Shelling Peas' },
+    about: { ua: 'Стручок за стручком, без поспіху.', en: 'Pod by pod, no hurry.' },
+    load: () => import('../games/peas/index.js'),
+    sync: () => import('../games/peas/logic.js'),
+    cover: () => import('../games/peas/cover.js'),
+  },
 ];
