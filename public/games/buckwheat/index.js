@@ -50,7 +50,6 @@ export function mount(root, { onMenu }) {
   let ctx, grain, base, lay;
   let body = new Map();             // grain id -> moving part { x, y, vx, vy, to, fall }
   let drag = null, hen = null, henAt = Infinity, petals = [], crumbs = [], floats = [];
-  let bite = null;                  // the grain on its way to the beak
   let gust = null, gustAt = 0, gustDir = 1; // wind levels
   let light = null;                 // candle levels: where the hand is
   let finishing = false, noteTimer = 0, noteLeft = 0, noteShownAt = 0;
@@ -74,7 +73,7 @@ export function mount(root, { onMenu }) {
     hideNote();
     place();
     play();
-    floats.push({ x: lay.W / 2, y: lay.area.y + 40, life: 2.2, text: taskText(s.level, s.task)[0], color: '#16191d', big: true });
+    floats.push({ x: lay.W / 2, y: lay.area.y + 40, life: 2.2, text: taskText(s.level, s.task)[0], color: '#2d1e13', big: true });
     save();
   }
 
@@ -82,7 +81,7 @@ export function mount(root, { onMenu }) {
   function place() {
     if (s) lay = layout(lay.W, lay.H, s.grains.length);
     light = { x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h / 2 };
-    gust = bite = null;
+    gust = null;
     gustAt = (s?.elapsed ?? 0) + (s?.task?.type === 'wind' ? 3000 : 6000);
     body = new Map();
     if (s) for (const g of s.grains) {
@@ -195,7 +194,7 @@ export function mount(root, { onMenu }) {
     if (!r) return;
     s.changed = Date.now();
     const b = lay[bin];
-    floats.push({ x: b.x, y: b.y - b.rx * 0.84, life: 1, text: r.right ? '+10' : r.points ? `−${-r.points}` : '·', color: r.right ? '#16191d' : '#6d757e' });
+    floats.push({ x: b.x, y: b.y - b.rx * 0.84, life: 1, text: r.right ? '+10' : r.points ? `−${-r.points}` : '·', color: r.right ? '#5b3a1c' : '#8c7863' });
     for (let i = 0; i < 6; i++) {
       const a = -Math.PI * Math.random();
       crumbs.push({ x: b.x, y: b.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 110, life: 1 });
@@ -213,12 +212,12 @@ export function mount(root, { onMenu }) {
 
   function celebrate(n) {
     sounds.ten();
-    floats.push({ x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h * 0.45, life: 1.7, text: t('row', n), color: '#16191d', big: true });
+    floats.push({ x: lay.area.x + lay.area.w / 2, y: lay.area.y + lay.area.h * 0.45, life: 1.7, text: t('row', n), color: '#2d1e13', big: true });
     if (calmMotion()) return;
     for (let i = 0; i < 46; i++) {
       petals.push({
         x: Math.random() * lay.W, y: -20 - Math.random() * lay.H * 0.5, s: 5 + Math.random() * 6, a: Math.random() * 6,
-        v: 110 + Math.random() * 90, w: Math.random() * 6, life: 1, c: Math.random() < 0.6 ? '#ffffff' : '#d3dae0',
+        v: 110 + Math.random() * 90, w: Math.random() * 6, life: 1, c: Math.random() < 0.6 ? '#fffaf4' : '#f3d9cf',
       });
     }
   }
@@ -230,50 +229,51 @@ export function mount(root, { onMenu }) {
     henAt = Infinity;
     if (!L.henCanCome(s)) { if (finishing) finish(); return; }
     s.visits++;
-    const bin = L.binOf(s, L.edible(s)[0].id), size = Math.max(84, lay[bin].rx * 1.15);
-    hen = { x: bin === 'bowl' ? -size : lay.W + size, size, step: 0, peck: 0, eaten: 0 };
-    henGoes(bin);
+    // The brown hen looks after the bowl, the black one after the basket. Sometimes both come.
+    const bins = new Set(L.edible(s).slice(0, L.HEN_EATS).map(m => L.binOf(s, m.id)));
+    hen = { eaten: 0, list: [...bins].map(bin => {
+      const b = lay[bin], side = bin === 'bowl' ? -1 : 1, size = Math.max(84, b.rx * 1.15);
+      return {
+        bin, side, size, look: bin === 'bowl' ? 'brown' : 'black', dir: -side, x: side < 0 ? -size : lay.W + size, y: b.y + b.deep * 0.75,
+        stop: b.x - side * (b.rx + size * 0.34), state: 'in', step: 0, peck: 0, time: 0, pecks: 0, bite: null,
+      };
+    }) };
     sounds.cluck();
     wake();
   }
 
-  /** She walks to the inner side of the bowl or the basket. */
-  function henGoes(bin) {
-    const b = lay[bin], side = bin === 'bowl' ? -1 : 1, stop = b.x - side * (b.rx + hen.size * 0.34);
-    Object.assign(hen, { bin, side, stop, y: b.y + b.deep * 0.75, dir: Math.sign(stop - hen.x) || 1, state: 'in', time: 0, pecks: 0, peck: 0 });
-  }
-
   /** The grain flies from its place in the bowl to the beak. */
-  function henEats() {
-    const m = L.eatOne(s, hen.bin);
-    const from = placeInside(lay[hen.bin], m.id);
-    bite = { g: s.grains.find(g => g.id === m.id), from, to: { x: hen.x + hen.side * hen.size * 0.6, y: hen.y - hen.size * 0.22 }, t: 0 };
+  function henEats(h) {
+    const m = L.eatOne(s, h.bin);
+    h.bite = { g: s.grains.find(g => g.id === m.id), from: placeInside(lay[h.bin], m.id), to: { x: h.x + h.side * h.size * 0.6, y: h.y - h.size * 0.22 }, t: 0 };
     hen.eaten++;
-    hen.pecks++;
+    h.pecks++;
     drawBase(); updateHud(); save();
   }
 
-  function moveHen(dt) {
-    const h = hen;
+  function moveHen(h, dt) {
     h.time += dt;
+    if (h.bite && (h.bite.t += dt / 0.19) >= 1) { h.bite = null; sounds.peck(); }
     if (h.state === 'peck') {
       h.dir = h.side;
       const phase = h.time / 0.55;
       h.peck = Math.max(0, Math.sin((phase % 1) * Math.PI));
-      if (phase >= h.pecks + 0.15) {
-        const rest = h.eaten < L.HEN_EATS ? L.edible(s).map(m => L.binOf(s, m.id)) : [];
-        if (rest.includes(h.bin)) henEats();
-        else if (phase >= h.pecks + 0.3) {
-          if (rest.length) henGoes(rest[0]); // mistakes are left on the other side
-          else { h.state = 'out'; h.time = 0; h.peck = 0; sounds.cluck(); }
-        } else h.peck = 0;
-      }
+      if (phase < h.pecks + 0.15) return;
+      if (hen.eaten < L.HEN_EATS && L.edible(s).some(m => L.binOf(s, m.id) === h.bin)) henEats(h);
+      else if (phase >= h.pecks + 0.3) { h.state = 'out'; h.time = 0; h.peck = 0; sounds.cluck(); }
+      else h.peck = 0;
       return;
     }
     h.step += dt * 11;
     h.x += h.dir * dt * h.size * 1.9;
     if (h.state === 'in' && (h.stop - h.x) * h.dir <= 0) { h.x = h.stop; h.state = 'peck'; h.step = 0; h.time = 0; }
-    if (h.state === 'out' && (h.x < -h.size || h.x > lay.W + h.size)) { hen = null; if (finishing) finish(); }
+    if (h.state === 'out' && (h.x < -h.size || h.x > lay.W + h.size)) h.gone = true;
+  }
+
+  function moveHens(dt) {
+    for (const h of hen.list) moveHen(h, dt);
+    hen.list = hen.list.filter(h => !h.gone);
+    if (!hen.list.length) { hen = null; if (finishing) finish(); }
   }
 
   // Notes
@@ -379,8 +379,7 @@ export function mount(root, { onMenu }) {
       }
     }
     for (const [g, bin] of landed) land(g, bin);
-    if (hen) { moveHen(dt); moving = true; }
-    if (bite) { bite.t += dt / 0.19; moving = true; if (bite.t >= 1) { bite = null; sounds.peck(); } }
+    if (hen) { moveHens(dt); moving = true; }
     if (gust) { gust.t += dt / 1.8; moving = true; if (gust.t >= 1) gust = null; }
     petals = petals.filter(p => {
       p.w += dt * 2; p.y += p.v * dt; p.x += Math.sin(p.w) * 50 * dt; p.a += dt * 1.6;
@@ -415,7 +414,7 @@ export function mount(root, { onMenu }) {
       });
       c.font = `${lay.wide ? 17 : 15}px Geist, sans-serif`;
       c.textAlign = 'center';
-      c.fillStyle = '#59616a';
+      c.fillStyle = '#5c4431';
       c.fillText(`${binName(bin)}  ${inside.length}`, b.x, b.y + b.deep + b.ry * 0.5 + (lay.wide ? 34 : 22));
     }
     wake();
@@ -432,8 +431,10 @@ export function mount(root, { onMenu }) {
       if (drag?.id === g.id) { held = g; continue; }
       grain(g, b.x, b.y, b.fall ? lay.scale * (1 - b.fall.t * 0.2) : lay.scale);
     }
-    if (bite) grain(bite.g, bite.from.x + (bite.to.x - bite.from.x) * bite.t, bite.from.y + (bite.to.y - bite.from.y) * bite.t, Math.min(lay.scale * 0.8, lay.bowl.rx / 78) * (1 - bite.t * 0.3));
-    if (hen) drawHen(ctx, hen);
+    for (const h of hen?.list ?? []) {
+      if (h.bite) { const { g, from, to, t: k } = h.bite; grain(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, Math.min(lay.scale * 0.8, lay.bowl.rx / 78) * (1 - k * 0.3)); }
+      drawHen(ctx, h);
+    }
     if (held) {
       const b = body.get(held.id);
       grain(held, b.x, b.y, lay.scale * 1.12, true);
@@ -445,7 +446,7 @@ export function mount(root, { onMenu }) {
     ctx.textAlign = 'center';
     for (const p of floats) {
       ctx.globalAlpha = Math.min(1, p.life * 1.6);
-      ctx.font = p.big ? `500 ${Math.min(40, lay.W / 11)}px Geist, sans-serif` : '600 18px Geist, sans-serif';
+      ctx.font = p.big ? `500 ${Math.min(46, lay.W / 10)}px Alegreya, serif` : '600 18px Geist, sans-serif';
       ctx.fillStyle = s.task?.type === 'candle' && !finishing && Math.hypot(p.x - light.x, p.y - light.y) > darkFrom(lay) ? '#ffffff' : p.color;
       ctx.fillText(p.text, p.x, p.y);
     }

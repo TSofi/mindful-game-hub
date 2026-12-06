@@ -1,13 +1,13 @@
 // Grain pictures. Every grain is a little uneven in its own way, made from its number, so it always looks the same.
 
 const LOOKS = {
-  good:     { color: '#94602a' },
-  light:    { color: '#ad7a3c' },
-  large:    { color: '#82521f' },
+  good:     { color: '#9a6424' },
+  light:    { color: '#b47f36' },
+  large:    { color: '#8a571d' },
   dark:     { color: '#2b211b' },
   pale:     { color: '#cdc49c', wrinkled: true },
-  spotted:  { color: '#94602a', hole: true },
-  deformed: { color: '#94602a', broken: true },
+  spotted:  { color: '#9a6424', hole: true },
+  deformed: { color: '#9a6424', broken: true },
   moldy:    { color: '#737a62' },
 };
 
@@ -29,15 +29,15 @@ function darken(hex, amount) {
 }
 
 export function grainPainter(ctx) {
-/** A seed with three ribs: soft uneven corners and slightly full sides. */
+/** A plump seed: three round corners and full sides. */
 function seedShape(pts) {
   const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
   pts.forEach((p, i) => {
     const before = pts[(i + 2) % 3], after = pts[(i + 1) % 3];
-    const from = mix(p, before, 0.2), to = mix(p, after, 0.2), end = mix(after, p, 0.2), middle = mix(p, after, 0.5);
+    const from = mix(p, before, 0.36), to = mix(p, after, 0.36), end = mix(after, p, 0.36), middle = mix(p, after, 0.5);
     if (i === 0) ctx.moveTo(...from);
     ctx.quadraticCurveTo(...p, ...to);
-    ctx.quadraticCurveTo(middle[0] * 1.22, middle[1] * 1.22, ...end);
+    ctx.quadraticCurveTo(middle[0] * 1.14, middle[1] * 1.14, ...end);
   });
   ctx.closePath();
 }
@@ -45,7 +45,7 @@ function seedShape(pts) {
 function drawSeed(g, x, y, s, lifted) {
   const look = LOOKS[g.kind], rnd = uneven(g.id), color = look.color;
   const pts = [0, 1, 2].map(i => {
-    const a = i / 3 * Math.PI * 2 - Math.PI / 2 + (rnd(i) - 0.5) * 0.28, r = s * (0.98 + rnd(i + 3) * 0.2);
+    const a = i / 3 * Math.PI * 2 - Math.PI / 2 + (rnd(i) - 0.5) * 0.18, r = s * (1.08 + rnd(i + 3) * 0.16);
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
   const top = [(rnd(6) - 0.5) * s * 0.22, (rnd(7) - 0.5) * s * 0.22];
@@ -53,7 +53,7 @@ function drawSeed(g, x, y, s, lifted) {
   ctx.translate(x, y);
 
   // Shadow on the table, always to the same side
-  ctx.fillStyle = lifted ? 'rgba(22,25,29,0.14)' : 'rgba(22,25,29,0.13)';
+  ctx.fillStyle = lifted ? 'rgba(74,46,20,0.14)' : 'rgba(74,46,20,0.13)';
   ctx.save();
   ctx.translate(s * (lifted ? 0.3 : 0.09), s * (lifted ? 0.5 : 0.16));
   ctx.rotate(g.angle);
@@ -69,19 +69,19 @@ function drawSeed(g, x, y, s, lifted) {
   ctx.save();
   ctx.clip();
 
-  // Three sides of the seed catch the light differently
-  pts.forEach((p, i) => {
-    const q = pts[(i + 1) % 3], a = Math.atan2(p[1] + q[1], p[0] + q[0]) + g.angle;
-    const bright = Math.cos(a + 2.2) * 0.1;
-    ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(p[0] * 1.6, p[1] * 1.6); ctx.lineTo(q[0] * 1.6, q[1] * 1.6); ctx.closePath();
-    ctx.fillStyle = bright > 0 ? lighten(color, bright) : darken(color, -bright * 0.8);
-    ctx.fill();
-  });
+  // Round and soft: light comes from the upper left, whichever way the grain lies
+  const lx = Math.cos(-2.2 - g.angle) * s * 0.3, ly = Math.sin(-2.2 - g.angle) * s * 0.3;
+  const round = ctx.createRadialGradient(lx, ly, 0, lx * 0.4, ly * 0.4, s * 1.1);
+  round.addColorStop(0, lighten(color, 0.17));
+  round.addColorStop(0.55, color);
+  round.addColorStop(1, darken(color, 0.15));
+  ctx.fillStyle = round;
+  ctx.fillRect(-s * 1.5, -s * 1.5, s * 3, s * 3);
   ctx.lineCap = 'round';
-  ctx.strokeStyle = lighten(color, 0.16);
-  ctx.globalAlpha = 0.5;
-  ctx.lineWidth = s * 0.07;
-  for (const p of pts) { ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(p[0] * 0.86, p[1] * 0.86); ctx.stroke(); }
+  ctx.strokeStyle = darken(color, 0.2);
+  ctx.globalAlpha = 0.3;
+  ctx.lineWidth = s * 0.06;
+  for (const p of pts) { ctx.beginPath(); ctx.moveTo(...top); ctx.quadraticCurveTo(p[0] * 0.35 + top[1] * 0.5, p[1] * 0.35 - top[0] * 0.5, p[0] * 0.66, p[1] * 0.66); ctx.stroke(); }
   ctx.globalAlpha = 1;
 
   if (look.wrinkled) {
@@ -253,7 +253,7 @@ function drawChunk(x, y, size, angle, lifted, edge) {
   ctx.translate(size * (lifted ? 0.3 : 0.09), size * (lifted ? 0.5 : 0.16));
   ctx.rotate(angle);
   shape();
-  ctx.fillStyle = 'rgba(22,25,29,0.14)';
+  ctx.fillStyle = 'rgba(74,46,20,0.14)';
   ctx.fill();
   ctx.restore();
   ctx.rotate(angle);

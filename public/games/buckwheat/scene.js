@@ -1,4 +1,4 @@
-// The table and everything on it that is not a grain: bowl, basket, hen. Flat shapes, few colors: the grains are the color.
+// The table and everything on it that is not a grain: bowl, basket, hen. A plain cloth with one fine row of stitches.
 
 const TAU = Math.PI * 2;
 
@@ -42,15 +42,40 @@ export function placeInside(b, id) {
   return { x: b.x + Math.cos(a) * b.rx * r, y: b.y + b.ry * 0.12 + Math.sin(a) * b.ry * r };
 }
 
-export function drawTable(ctx, { W, H }) {
-  ctx.fillStyle = '#eceef0';
+function noise(seed) {
+  let n = seed;
+  return () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+/** Light cloth with a quiet weave and one fine row of cross stitches along the top. */
+export function drawTable(ctx, { W, H, wide }) {
+  ctx.fillStyle = '#f5edde';
   ctx.fillRect(0, 0, W, H);
+  const rnd = noise(77);
+  ctx.lineWidth = 1;
+  for (let x = 0.5; x < W; x += 3) {
+    ctx.strokeStyle = `rgba(150,118,72,${0.015 + rnd() * 0.03})`;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0.5; y < H; y += 3) {
+    ctx.strokeStyle = `rgba(255,252,242,${0.05 + rnd() * 0.15})`;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  const s = wide ? 2.5 : 2, step = s * 12, n = Math.ceil(W / step) + 1, x0 = (W - n * step) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + (i + 0.5) * step, y = 8 + s * 2;
+    ctx.fillStyle = '#a5563f';
+    for (const [q, r] of [[0, -2], [-1, -1], [1, -1], [-2, 0], [2, 0], [-1, 1], [1, 1], [0, 2]]) ctx.fillRect(x + q * s, y + r * s, s - 0.5, s - 0.5);
+    ctx.fillStyle = '#35607d';
+    ctx.fillRect(x, y, s - 0.5, s - 0.5);
+    ctx.fillRect(x + 6 * s, y, s - 0.5, s - 0.5);
+  }
 }
 
 function shadow(ctx, b) {
-  ctx.fillStyle = 'rgba(22,25,29,0.07)';
+  ctx.fillStyle = 'rgba(74,46,20,0.12)';
   ctx.beginPath();
-  ctx.ellipse(b.x, b.y + b.deep + b.ry * 0.24, b.rx * 0.74, b.ry * 0.36, 0, 0, TAU);
+  ctx.ellipse(b.x + b.rx * 0.05, b.y + b.deep + b.ry * 0.22, b.rx * 0.82, b.ry * 0.45, 0, 0, TAU);
   ctx.fill();
 }
 
@@ -65,26 +90,93 @@ function wall(ctx, b, foot) {
 
 const ring = (ctx, b, k = 1) => { ctx.beginPath(); ctx.ellipse(b.x, b.y, b.rx * k, b.ry * k, 0, 0, TAU); };
 
-function vessel(ctx, b, foot, colors, contents) {
+/** Glazed blue clay bowl with a white brush pattern. */
+export function drawBowl(ctx, b, contents) {
   shadow(ctx, b);
-  wall(ctx, b, foot); ctx.fillStyle = colors.wall; ctx.fill();
-  ring(ctx, b); ctx.fillStyle = colors.rim; ctx.fill();
-  ring(ctx, b, 0.94); ctx.fillStyle = colors.inside; ctx.fill();
+  ctx.save();
+  wall(ctx, b, 0.5);
+  const g = ctx.createLinearGradient(b.x - b.rx, 0, b.x + b.rx, 0);
+  g.addColorStop(0, '#3d617c'); g.addColorStop(0.35, '#4f7a98'); g.addColorStop(1, '#233d52');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(241,231,211,0.8)';
+  ctx.lineWidth = Math.max(1.2, b.rx * 0.02);
+  for (const d of [0.24, 0.62]) {
+    ctx.beginPath(); ctx.ellipse(b.x, b.y + b.deep * d, b.rx, b.ry * 0.98, 0, 0, Math.PI); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(241,231,211,0.88)';
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.1 + i * 0.1);
+    ctx.save();
+    ctx.translate(b.x + Math.cos(a) * b.rx * 0.93, b.y + b.deep * 0.43 + Math.sin(a) * b.ry * 0.98);
+    ctx.scale(Math.max(0.3, Math.sin(a)), 1);
+    for (let p = 0; p < 5; p++) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(p * TAU / 5 - 1.57) * b.rx * 0.045, Math.sin(p * TAU / 5 - 1.57) * b.rx * 0.045, b.rx * 0.026, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+  ring(ctx, b); ctx.fillStyle = '#6d94ae'; ctx.fill();
+  ring(ctx, b, 0.93);
+  const inside = ctx.createLinearGradient(0, b.y - b.ry, 0, b.y + b.ry);
+  inside.addColorStop(0, '#cfc6b2'); inside.addColorStop(1, '#f4ecdb');
+  ctx.fillStyle = inside;
+  ctx.fill();
   contents();
 }
 
-/** A plain white bowl. */
-export const drawBowl = (ctx, b, contents) => vessel(ctx, b, 0.5, { wall: '#d9dee3', rim: '#ffffff', inside: '#f4f6f7' }, contents);
-
-/** A plain dark basket with a thin handle. */
+/** Straw basket with a handle. */
 export function drawBasket(ctx, b, contents) {
-  ctx.strokeStyle = '#59646f';
-  ctx.lineWidth = Math.max(2, b.rx * 0.03);
-  ctx.beginPath();
-  ctx.moveTo(b.x - b.rx * 0.97, b.y);
-  ctx.bezierCurveTo(b.x - b.rx * 0.85, b.y - b.rx * 0.95, b.x + b.rx * 0.85, b.y - b.rx * 0.95, b.x + b.rx * 0.97, b.y);
-  ctx.stroke();
-  vessel(ctx, b, 0.72, { wall: '#59646f', rim: '#74808c', inside: '#c3cbd3' }, contents);
+  shadow(ctx, b);
+  ctx.lineCap = 'round';
+  const handle = (width, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(b.x - b.rx * 0.95, b.y);
+    ctx.bezierCurveTo(b.x - b.rx * 0.85, b.y - b.rx * 0.95, b.x + b.rx * 0.85, b.y - b.rx * 0.95, b.x + b.rx * 0.95, b.y);
+    ctx.stroke();
+  };
+  handle(b.rx * 0.085, '#7a5226');
+  handle(b.rx * 0.045, '#c1914f');
+  ctx.save();
+  wall(ctx, b, 0.72);
+  ctx.fillStyle = '#8a5f2d';
+  ctx.fill();
+  ctx.clip();
+  const rows = 7, cols = 15, h = b.deep / rows;
+  for (let r = 0; r <= rows + 2; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = Math.PI * (c + 0.5 + (r % 2 ? 0.5 : 0)) / cols;
+      const narrow = 1 - 0.2 * (r / rows) ** 2;
+      const x = b.x - Math.cos(a) * b.rx * narrow;
+      const y = b.y + Math.sin(a) * b.ry * 0.98 + r * h;
+      const light = 60 + Math.sin(a + 0.5) * 8 - r * 1.6;
+      ctx.fillStyle = `hsl(35 46% ${light}%)`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, Math.max(2, Math.sin(a) * b.rx * 0.115), h * 0.44, -Math.cos(a) * 0.4, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  ring(ctx, b); ctx.fillStyle = '#b58645'; ctx.fill();
+  ctx.lineWidth = Math.max(1, b.rx * 0.018);
+  ctx.strokeStyle = '#7a5226';
+  for (let i = 0; i < 44; i++) {
+    const a = i / 44 * TAU;
+    ctx.beginPath();
+    ctx.moveTo(b.x + Math.cos(a) * b.rx, b.y + Math.sin(a) * b.ry);
+    ctx.lineTo(b.x + Math.cos(a + 0.1) * b.rx * 0.91, b.y + Math.sin(a + 0.1) * b.ry * 0.91);
+    ctx.stroke();
+  }
+  ring(ctx, b, 0.9);
+  const inside = ctx.createLinearGradient(0, b.y - b.ry, 0, b.y + b.ry);
+  inside.addColorStop(0, '#b99c6c'); inside.addColorStop(1, '#e3cfa4');
+  ctx.fillStyle = inside;
+  ctx.fill();
+  contents();
 }
 
 /** How far the candle shines. */
@@ -94,7 +186,7 @@ export const darkFrom = L => Math.max(120, Math.min(L.W, L.H) * 0.3);
 export function drawDark(ctx, L, light) {
   const r = darkFrom(L);
   const g = ctx.createRadialGradient(light.x, light.y, r * 0.6, light.x, light.y, r * 1.35);
-  g.addColorStop(0, 'rgba(20,24,30,0)'); g.addColorStop(1, 'rgba(20,24,30,0.88)');
+  g.addColorStop(0, 'rgba(30,20,14,0)'); g.addColorStop(1, 'rgba(30,20,14,0.88)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, L.W, L.H);
 }
@@ -103,7 +195,7 @@ export function drawDark(ctx, L, light) {
 export function drawWind(ctx, L, { t, dir }) {
   ctx.save();
   if (dir < 0) { ctx.translate(L.W, 0); ctx.scale(-1, 1); }
-  ctx.strokeStyle = `rgba(89,100,111,${0.5 * Math.sin(t * Math.PI)})`;
+  ctx.strokeStyle = `rgba(79,122,152,${0.5 * Math.sin(t * Math.PI)})`;
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   const len = L.W * 0.2;
@@ -118,15 +210,21 @@ export function drawWind(ctx, L, { t, dir }) {
   ctx.restore();
 }
 
+const HENS = {
+  brown: { tail: ['#4a2413', '#6b3419'], body: '#a4552a', neck: '#b9683a', wing: '#7c3c1c', lines: '#c98554', dots: '#e9c795', eye: '#1f120a', glint: '#fff6e5' },
+  black: { tail: ['#1d1a1a', '#3d3a3b'], body: '#2e2a2a', neck: '#383334', wing: '#4b4648', lines: '#7b7476', dots: '#8f8788', eye: '#f7e8c8', glint: '#1d1a1a' },
+};
+
 /**
- * The hen. x, y is the ground under her, size is her height, dir is 1 (looks right) or -1.
+ * A hen, brown or black. x, y is the ground under her, size is her height, dir is 1 (looks right) or -1.
  * step: walking phase; peck: 0 (head up) to 1 (beak on the ground).
  */
-export function drawHen(ctx, { x, y, size, dir, step = 0, peck = 0 }) {
+export function drawHen(ctx, { x, y, size, dir, step = 0, peck = 0, look = 'brown' }) {
+  const c = HENS[look];
   const u = size / 100;
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(22,25,29,0.07)';
+  ctx.fillStyle = 'rgba(74,46,20,0.16)';
   ctx.beginPath(); ctx.ellipse(0, 0, 36 * u, 6 * u, 0, 0, TAU); ctx.fill();
   ctx.scale(dir * u, u);
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -145,36 +243,45 @@ export function drawHen(ctx, { x, y, size, dir, step = 0, peck = 0 }) {
   ctx.translate(0, -27 + Math.abs(Math.sin(step)) * -2);
   ctx.rotate(peck * 0.42);
   // tail
-  for (const [tx, ty, c] of [[-44, -34, '#1b1f24'], [-49, -24, '#3b424a'], [-46, -14, '#1b1f24']]) {
-    ctx.fillStyle = c;
+  for (const [tx, ty, n] of [[-44, -34, 0], [-49, -24, 1], [-46, -14, 0]]) {
+    ctx.fillStyle = c.tail[n];
     ctx.beginPath(); ctx.moveTo(-18, -22); ctx.quadraticCurveTo(-34, ty - 14, tx, ty); ctx.quadraticCurveTo(-32, ty + 8, -16, -6); ctx.fill();
   }
   // body
-  ctx.fillStyle = '#2b3036';
+  ctx.fillStyle = c.body;
   ctx.beginPath();
   ctx.moveTo(-30, -20);
   ctx.bezierCurveTo(-28, 6, 18, 12, 28, -10);
   ctx.bezierCurveTo(32, -22, 27, -32, 20, -36);
   ctx.bezierCurveTo(8, -24, -10, -30, -30, -20);
   ctx.fill();
+  // speckles
+  ctx.fillStyle = c.dots;
+  for (const [sx, sy] of [[16, -14], [20, -22], [12, -5], [21, -8], [5, -1]]) {
+    ctx.beginPath(); ctx.ellipse(sx, sy, 2.1, 1.2, 0.6, 0, TAU); ctx.fill();
+  }
   // wing
-  ctx.fillStyle = '#454d56';
+  ctx.fillStyle = c.wing;
   ctx.beginPath(); ctx.moveTo(10, -20); ctx.bezierCurveTo(8, -2, -14, 2, -27, -9); ctx.bezierCurveTo(-16, -11, -10, -26, 10, -20); ctx.fill();
+  ctx.strokeStyle = c.lines; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(4 - i * 7, -15 + i * 2); ctx.quadraticCurveTo(0 - i * 7, -7 + i, -8 - i * 6, -6 + i * 0.5); ctx.stroke(); }
   // neck and head
   ctx.translate(20, -24);
   ctx.rotate(peck * 1.25);
-  ctx.fillStyle = '#2b3036';
+  ctx.fillStyle = c.neck;
   ctx.beginPath(); ctx.moveTo(-12, 4); ctx.bezierCurveTo(-8, -14, -4, -26, 2, -31); ctx.lineTo(14, -26); ctx.bezierCurveTo(12, -14, 12, 2, 7, 13); ctx.fill();
-  ctx.fillStyle = '#d0614f';
+  ctx.fillStyle = '#c23a30';
   ctx.beginPath();
   ctx.moveTo(-2, -36); ctx.quadraticCurveTo(-5, -46, 1, -45); ctx.quadraticCurveTo(3, -52, 7, -46); ctx.quadraticCurveTo(12, -50, 13, -42); ctx.lineTo(13, -36); ctx.fill();
   ctx.beginPath(); ctx.ellipse(13, -22, 3, 5.5, 0.1, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#2b3036';
+  ctx.fillStyle = c.neck;
   ctx.beginPath(); ctx.arc(7, -32, 9, 0, TAU); ctx.fill();
   ctx.fillStyle = '#e0a53a';
   ctx.beginPath(); ctx.moveTo(14.5, -36); ctx.lineTo(25, -30); ctx.lineTo(14.5, -27.5); ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = c.eye;
   ctx.beginPath(); ctx.arc(10, -34, 1.9, 0, TAU); ctx.fill();
+  ctx.fillStyle = c.glint;
+  ctx.beginPath(); ctx.arc(10.6, -34.6, 0.6, 0, TAU); ctx.fill();
   ctx.restore();
 }
 
@@ -191,7 +298,7 @@ export function drawFlowerPetal(ctx, p) {
   ctx.bezierCurveTo(-p.s * 0.7, -p.s, -p.s, p.s * 0.2, 0, p.s);
   ctx.fillStyle = p.c;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(89,97,106,0.35)';
+  ctx.strokeStyle = 'rgba(150,100,80,0.4)';
   ctx.lineWidth = 0.8;
   ctx.stroke();
   ctx.restore();

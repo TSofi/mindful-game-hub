@@ -2,20 +2,21 @@ import { calmMotion, fitCanvas } from './dom.js';
 
 const TAU = Math.PI * 2;
 
-/** A few thin buckwheat stems in the wind, with a ladybug on one of them. Returns stop(). */
+/** A buckwheat field in the wind, with a ladybug on one stem. Returns stop(). */
 export function growField(canvas) {
   let ctx, W, H, plants = [], bug, raf = 0, last = 0;
 
   function plant(x, depth) {
     const size = 0.55 + depth * 0.65;
     return {
-      x, depth, size, height: H * (0.26 + depth * 0.24) * (0.8 + Math.random() * 0.4), y: H + 4,
+      x, depth, size, height: H * (0.2 + depth * 0.22) * (0.8 + Math.random() * 0.4), y: H * (0.88 + depth * 0.12),
       soft: 0.8 + Math.random() * 0.5, phase: Math.random() * TAU, bend: (Math.random() - 0.5) * 0.16,
+      leaves: Array.from({ length: 3 }, (_, i) => ({ at: 0.28 + i * 0.2 + Math.random() * 0.08, side: i % 2 ? 1 : -1, s: (15 - i * 3) * size })),
       heads: Array.from({ length: 3 }, (_, i) => ({
         at: 1 - i * 0.13, side: [0, 1, -1][i],
-        dots: Array.from({ length: 7 }, () => {
+        dots: Array.from({ length: 13 }, () => {
           const a = Math.random() * TAU, r = Math.sqrt(Math.random()), c = Math.random();
-          return { x: Math.cos(a) * r * 12, y: Math.sin(a) * r * 8 - 3, r: 2.3 + Math.random() * 1.5, c: c < 0.2 ? '#9a6118' : '#ffffff' };
+          return { x: Math.cos(a) * r * 12, y: Math.sin(a) * r * 8 - 3, r: 2.3 + Math.random() * 1.5, c: c < 0.14 ? '#7a4319' : c < 0.7 ? '#fff8ef' : '#f0bfbb' };
         }),
       })),
     };
@@ -25,7 +26,7 @@ export function growField(canvas) {
     W = canvas.clientWidth; H = canvas.clientHeight;
     if (!W || !H) return;
     ctx = fitCanvas(canvas, W, H);
-    const n = Math.round(Math.max(11, Math.min(34, W / 42)));
+    const n = Math.round(Math.max(15, Math.min(44, W / 30)));
     plants = Array.from({ length: n }, (_, i) => plant((i + Math.random()) / n * (W + 60) - 30, Math.random()));
     plants.sort((a, b) => a.depth - b.depth);
     // The ladybug lives on a near plant, right of the middle; that plant is drawn last.
@@ -42,22 +43,52 @@ export function growField(canvas) {
   const stemPoint = (p, k) => ({ x: p.x + p.lean * p.height * k * k, y: p.y - p.height * k * (1 - 0.18 * Math.abs(p.lean) * k) });
 
   function drawLand() {
-    ctx.fillStyle = '#eceef0';
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.75);
+    sky.addColorStop(0, '#f7f0e3');
+    sky.addColorStop(1, '#faf5eb');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
+    const hill = (y, amp, shift, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, H * y + Math.sin(x / Math.max(W, 700) * 5 + shift) * H * amp);
+      ctx.lineTo(W + 20, H);
+      ctx.fill();
+    };
+    hill(0.74, 0.02, 0.6, '#ecdcbf');
+    hill(0.82, 0.014, 2.4, '#dfc7a0');
+    hill(0.91, 0.008, 4.2, '#b98f66');
   }
 
   function drawPlant(p, t) {
     p.lean = p.bend + wind(p.x, t) * p.soft + Math.sin(t * 1.9 + p.phase) * 0.012;
-    ctx.strokeStyle = p.depth > 0.5 ? '#3b434c' : '#a9b2bb';
-    ctx.lineWidth = 1.4 * p.size;
+    ctx.strokeStyle = p.depth > 0.5 ? '#a5563f' : '#c48d76';
+    ctx.lineWidth = 1.9 * p.size;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     for (let i = 1; i <= 6; i++) { const q = stemPoint(p, i / 6); ctx.lineTo(q.x, q.y); }
     ctx.stroke();
+    for (const l of p.leaves) {
+      const q = stemPoint(p, l.at);
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(l.side * 1.05 + p.lean * 0.8);
+      ctx.scale(l.s, l.s);
+      ctx.fillStyle = p.depth > 0.5 ? '#6f7a4c' : '#a3a67c';
+      ctx.beginPath();
+      ctx.moveTo(0, -0.1);
+      ctx.bezierCurveTo(-0.5, 0.35, -0.95, -0.1, -0.6, -0.6);
+      ctx.quadraticCurveTo(-0.3, -1.1, 0, -1.7);
+      ctx.quadraticCurveTo(0.3, -1.1, 0.6, -0.6);
+      ctx.bezierCurveTo(0.95, -0.1, 0.5, 0.35, 0, -0.1);
+      ctx.fill();
+      ctx.restore();
+    }
     for (const h of p.heads) {
       const q = stemPoint(p, h.at), s = p.size;
       const x = q.x + h.side * 17 * s + p.lean * 8, y = q.y - (h.side ? 9 * s : 0);
-      if (h.side) { ctx.lineWidth = s; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(x, y); ctx.stroke(); }
+      if (h.side) { ctx.lineWidth = 1.4 * s; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(x, y); ctx.stroke(); }
       for (const d of h.dots) { ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(x + d.x * s, y + d.y * s, d.r * s, 0, TAU); ctx.fill(); }
     }
   }
