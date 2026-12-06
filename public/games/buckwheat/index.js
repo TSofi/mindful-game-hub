@@ -485,7 +485,7 @@ export function mount(root, { onMenu }) {
 
   const startPanel = () => openPanel(() => [
     el('h2', {}, t('startTitle')), el('p', {}, t('startBody')),
-    el('div.samples', {}, samples(['light', 'large', 'good'], t('goodSample')), samples(['dark', 'moldy', 'chunk'], t('badSample'))),
+    el('div.samples', {}, samples(['light', 'large', 'good'], t('goodSample')), samples(['deformed', 'spotted', 'chunk'], t('badSample'))),
     main(t('play'), () => begin({})),
   ]);
 

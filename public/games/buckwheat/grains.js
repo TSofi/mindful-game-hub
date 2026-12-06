@@ -5,9 +5,9 @@ const LOOKS = {
   light:    { color: '#b07828', hl: 'rgba(230,190,80,0.4)' },
   large:    { color: '#8a5515', hl: 'rgba(205,155,55,0.4)' },
   dark:     { color: '#2a190b', hl: 'rgba(90,55,28,0.4)' },
-  pale:     { color: '#b5a86a', hl: 'rgba(238,228,175,0.6)', shriveled: true },
+  pale:     { color: '#c9c08e', hl: 'rgba(238,228,175,0.6)', shriveled: true },
   spotted:  { color: '#9a6118', hl: 'rgba(215,168,65,0.4)' },
-  deformed: { color: '#9a6118', hl: 'rgba(215,168,65,0.4)', deformed: true },
+  deformed: { color: '#9a6118', hl: 'rgba(215,168,65,0.4)', broken: true },
   moldy:    { color: '#5a6040', hl: 'rgba(118,128,82,0.42)' },
 };
 
@@ -49,11 +49,13 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
     pts.push([Math.cos(a) * s, Math.sin(a) * s]);
   }
 
-  // Slightly deformed: shift vertices to make lopsided shape
-  if (opts.deformed) {
-    pts[0][0] += s * 0.26;
-    pts[1][0] -= s * 0.14; pts[1][1] += s * 0.1;
-    pts[2][1] += s * 0.12;
+  // Broken: only a part of the grain is left, with a jagged edge
+  const jag = [[0.16, -1.5], [0.16, -0.62], [-0.02, -0.34], [0.26, -0.08], [0.02, 0.2], [0.24, 0.44], [0.14, 1.5]];
+  const jagLine = () => jag.forEach(([jx, jy]) => ctx.lineTo(jx * s, jy * s));
+  if (opts.broken) {
+    ctx.translate(s * 0.25, 0);
+    ctx.beginPath(); ctx.moveTo(-2 * s, -1.5 * s); jagLine(); ctx.lineTo(-2 * s, 1.5 * s); ctx.closePath();
+    ctx.clip();
   }
 
   const cr = s * 0.32;
@@ -86,7 +88,7 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(pts[i][0] * 0.78, pts[i][1] * 0.78);
+    ctx.lineTo(pts[i][0] * 0.6, pts[i][1] * 0.6);
     ctx.strokeStyle = darken(color, 0.28);
     ctx.lineWidth = 0.75;
     ctx.stroke();
@@ -125,20 +127,35 @@ function drawBuckwheat(x, y, size, angle, color, hl, lifted, opts) {
     ctx.restore();
   }
 
-  // Dark spot: makes spotted grain look almost good but has a flaw
+  // Dark hole with a light rim, always well inside the grain
   if (opts.spotPos) {
-    const sp = opts.spotPos;
+    const sp = opts.spotPos, hx = sp.dx * s * 0.45, hy = sp.dy * s * 0.45;
     ctx.beginPath();
-    ctx.arc(sp.dx * s, sp.dy * s, sp.r * s, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(12,6,2,0.88)';
+    ctx.arc(hx, hy, s * 0.31, 0, Math.PI*2);
+    ctx.fillStyle = '#e8c98c';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx, hy, s * 0.22, 0, Math.PI*2);
+    ctx.fillStyle = '#140a04';
     ctx.fill();
   }
 
+  // The pale inside along the broken edge
+  if (opts.broken) {
+    ctx.beginPath(); buckwheatShape(pts, cr); ctx.clip();
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); jagLine();
+    ctx.strokeStyle = '#fbf0d4'; ctx.lineWidth = s * 0.44; ctx.stroke();
+    ctx.strokeStyle = darken(color, 0.32); ctx.lineWidth = lifted ? 2.8 : 2; ctx.stroke();
+  }
+
   // Specular highlight
-  ctx.beginPath();
-  ctx.arc(-s*0.22, -s*0.26, s*0.14, 0, Math.PI*2);
-  ctx.fillStyle = hl;
-  ctx.fill();
+  if (!opts.spotPos && !opts.broken) {
+    ctx.beginPath();
+    ctx.arc(-s*0.12, -s*0.2, s*0.12, 0, Math.PI*2);
+    ctx.fillStyle = hl;
+    ctx.fill();
+  }
 
   ctx.restore();
 }
@@ -270,7 +287,7 @@ return function drawGrain(g, x, y, scale, lifted = false) {
   if (g.kind === 'chunk') return drawChunk(x, y, size, g.angle, lifted, g.edge);
   const look = LOOKS[g.kind];
   drawBuckwheat(x, y, size, g.angle, look.color, look.hl, lifted, {
-    shriveled: look.shriveled, deformed: look.deformed, moldPts: g.mold, spotPos: g.spot,
+    shriveled: look.shriveled, broken: look.broken, moldPts: g.mold, spotPos: g.spot,
   });
 };
 }
