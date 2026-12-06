@@ -1,0 +1,76 @@
+import { plural, translator } from '../../js/i18n.js';
+
+const mistakesUa = n => `${n} ${plural(n, 'помилка', 'помилки', 'помилок')}`;
+
+const dict = {
+  ua: {
+    level: n => `Рівень ${n}`, score: 'очки', left: 'на столі', menu: 'Меню', pause: 'Пауза',
+    bowl: 'добрі', basket: 'зайве', table: 'Стіл із зернами. Перетягуй їх мишкою або пальцем.',
+    startTitle: 'Перебери гречку',
+    startBody: 'Добрі зерна клади в миску, зіпсовані зерна та сміття — у кошик. Можна перетягувати, а можна кидати.',
+    goodSample: 'у миску', badSample: 'у кошик',
+    play: 'Почати', paused: 'Пауза', pausedBody: 'Зерна нікуди не поспішають.', resume: 'Грати далі',
+    again: 'Рівень спочатку', fresh: 'Нова гра з рівня 1', sure: 'Точно почати з рівня 1?',
+    sound: 'Звук', timer: 'Таймер', on: 'увімк.', off: 'вимк.', timerNext: 'Таймер зміниться з наступного рівня.',
+    done: n => `Рівень ${n} перебрано`, perfect: 'Жодної помилки',
+    before: 'Було', right: n => `Правильні зерна, ${n} × 10`, lost: 'Помилки', returned: 'Курка повернула', tens: 'По десять поспіль',
+    bonus: n => n ? `За рівень, ${mistakesUa(n)}` : 'За рівень', time: 'За час', total: 'Разом', next: 'Наступний рівень',
+    late: 'Час вийшов', lateBody: 'Нічого страшного. Рівень можна почати ще раз або грати без таймера.', retry: 'Ще раз', noTimer: 'Без таймера',
+    row: n => `${n} поспіль`,
+    rest: 'Ти граєш уже 17 хвилин. Три повільні вдихи?', breathIn: 'вдих', breathOut: 'видих',
+    close: 'Закрити',
+    jokes: [
+      'Оце швидкість! Гречка не встигає зрозуміти, куди летить.',
+      'Чотири за раз. Курка вже точить дзьоба.',
+      'Це ти перебираєш гречку чи вона тебе?',
+      'Миска й кошик просять нагадати, хто з них хто.',
+    ],
+    hints: {
+      good: 'У кошик потрапляють добрі зерна. Світлі, темніші й великі коричневі трикутники — усі добрі.',
+      dark: 'Майже чорні зерна підгоріли. Їм місце в кошику.',
+      pale: 'Дрібні, бліді та зморщені зерна — порожні. Їх у кошик.',
+      spotted: 'Придивись до темної цятки: таке зерно йде в кошик.',
+      deformed: 'Добре зерно має рівні боки. Перекошене — в кошик.',
+      moldy: 'Сіро-зелені зерна з плямами зіпсовані. Їх у кошик.',
+      chunk: 'Сірі грудочки — це камінці. Зуби скажуть дякую, якщо вони будуть у кошику.',
+      oat: 'Світлі овали — це вівсяні пластівці. Смачні, але не гречка.',
+      petal: 'Жовті пелюстки гарні, але каші з них не звариш. У кошик.',
+    },
+  },
+  en: {
+    level: n => `Level ${n}`, score: 'points', left: 'on the table', menu: 'Menu', pause: 'Pause',
+    bowl: 'good', basket: 'the rest', table: 'A table with grains. Drag them with a mouse or a finger.',
+    startTitle: 'Sort the buckwheat',
+    startBody: 'Good grains go into the bowl, spoiled ones and bits of rubbish into the basket. Drag them or throw them.',
+    goodSample: 'bowl', badSample: 'basket',
+    play: 'Start', paused: 'Paused', pausedBody: 'The grains are in no hurry.', resume: 'Keep playing',
+    again: 'Restart the level', fresh: 'New game from level 1', sure: 'Really start from level 1?',
+    sound: 'Sound', timer: 'Timer', on: 'on', off: 'off', timerNext: 'The timer changes from the next level.',
+    done: n => `Level ${n} sorted`, perfect: 'Not a single mistake',
+    before: 'Before', right: n => `Right grains, ${n} × 10`, lost: 'Mistakes', returned: 'The hen gave back', tens: 'Tens in a row',
+    bonus: n => n ? `For the level, ${n} mistake${n === 1 ? '' : 's'}` : 'For the level', time: 'For time', total: 'Total', next: 'Next level',
+    late: 'Time is up', lateBody: 'No harm done. Start the level again, or play without the timer.', retry: 'Try again', noTimer: 'No timer',
+    row: n => `${n} in a row`,
+    rest: 'You have been playing for 17 minutes. Three slow breaths?', breathIn: 'in', breathOut: 'out',
+    close: 'Close',
+    jokes: [
+      'What a speed! The buckwheat has no idea where it is flying.',
+      'Four at once. The hen is sharpening her beak.',
+      'Are you sorting the buckwheat, or is it sorting you?',
+      'The bowl and the basket would like to introduce themselves again.',
+    ],
+    hints: {
+      good: 'Good grains are landing in the basket. Light, darker and big brown triangles are all good.',
+      dark: 'Almost black grains are burnt. They belong in the basket.',
+      pale: 'Small, pale, wrinkled grains are empty. Basket.',
+      spotted: 'Look for one dark dot: that grain goes into the basket.',
+      deformed: 'A good grain has even sides. A lopsided one goes into the basket.',
+      moldy: 'Grey-green grains with spots are spoiled. Basket.',
+      chunk: 'Grey lumps are little stones. Your teeth will thank you for using the basket.',
+      oat: 'Pale ovals are oat flakes. Tasty, but not buckwheat.',
+      petal: 'Yellow petals are pretty, but they make poor porridge. Basket.',
+    },
+  },
+};
+
+export const t = translator(dict);
