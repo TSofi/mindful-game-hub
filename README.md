@@ -12,20 +12,20 @@ Needs Node 20.12 or newer.
 - `npm run dev`, then open http://localhost:4173
 - `npm test` runs the tests
 
-The local server keeps its own database in `.data/`. It sends emails only if `.env` has the two Resend variables.
+The local server keeps its own database in `.data/`. It sends emails only if `.env` has an email key and `MAIL_FROM`.
 
 ## Deploy on Vercel
 
 1. Import the repository in Vercel. The settings come from `vercel.json`.
 2. In the project, open Storage and add Neon (Postgres). It sets `DATABASE_URL` by itself.
 3. Redeploy. Every build makes the tables, so nothing has to be run by hand.
-4. For emails with the recovery code: make a Resend key, confirm a domain there, and set `RESEND_API_KEY` and `MAIL_FROM`.
+4. For emails with the recovery code: in Brevo (no own domain needed) confirm a sender address, make an API key, choose "Never store previews" and the shortest log retention, then set `BREVO_API_KEY` and `MAIL_FROM` (the sender address). With an own domain, Resend works too: `RESEND_API_KEY` and `MAIL_FROM`.
 
 | Variable | Needed | What it is |
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres connection string |
 | `APP_SECRET` | no | Long random text; without it, one is made from `DATABASE_URL` |
-| `RESEND_API_KEY`, `MAIL_FROM` | for emails | Without them the email field is not shown |
+| `BREVO_API_KEY` or `RESEND_API_KEY`, and `MAIL_FROM` | for emails | Without them the email field is not shown |
 
 `npm run migrate` makes the tables by hand, if it is ever needed.
 

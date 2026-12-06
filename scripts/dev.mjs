@@ -6,7 +6,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.js';
 import { answer } from '../server/http.js';
-import { resendMail } from '../server/mail.js';
+import { mailFrom } from '../server/mail.js';
 import { localDb } from '../server/local-db.js';
 import { buildServiceWorker, publicDir } from './sw.mjs';
 
@@ -18,13 +18,12 @@ const TYPES = {
 const port = Number(process.argv[2] || process.env.PORT) || 4173;
 const data = fileURLToPath(new URL(port === 4173 ? '../.data/' : `../.data-${port}/`, import.meta.url));
 mkdirSync(data, { recursive: true });
-// A local database in .data/. Emails are really sent only when .env has the Resend key.
+// A local database in .data/. Emails are really sent only when .env has an email key.
 const env = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env)) process.loadEnvFile(env);
-const { RESEND_API_KEY, MAIL_FROM } = process.env;
 const app = createApp({
   db: await localDb(join(data, 'db')), secret: 'local', secure: false,
-  sendMail: RESEND_API_KEY && MAIL_FROM ? resendMail(RESEND_API_KEY, MAIL_FROM) : null,
+  sendMail: mailFrom(process.env),
 });
 
 createServer(async (req, res) => {

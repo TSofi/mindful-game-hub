@@ -2,14 +2,14 @@
 import { createHash } from 'node:crypto';
 import { createApp } from '../server/app.js';
 import { answer } from '../server/http.js';
-import { resendMail } from '../server/mail.js';
+import { mailFrom } from '../server/mail.js';
 import { onlineDb } from '../server/online-db.js';
 
-const { DATABASE_URL, APP_SECRET, RESEND_API_KEY, MAIL_FROM } = process.env;
+const { DATABASE_URL, APP_SECRET } = process.env;
 const app = DATABASE_URL && createApp({
   db: onlineDb(DATABASE_URL),
   secret: APP_SECRET || createHash('sha256').update(`mgh:${DATABASE_URL}`).digest('hex'),
-  sendMail: RESEND_API_KEY && MAIL_FROM ? resendMail(RESEND_API_KEY, MAIL_FROM) : null,
+  sendMail: mailFrom(process.env),
 });
 
 export default async function handler(req, res) {
