@@ -4,6 +4,9 @@ Calm games for your hands, in Ukrainian and English. Two games so far: Buckwheat
 Plain HTML, CSS and JavaScript, and a small Node server with Postgres for accounts, friends and sync.
 Works offline after the first visit.
 
+The hub grew out of Buckwheat Sort, a simple one-page game kept as it was in `starting-point/`.
+That game became the first one here, and the hub added accounts, friends, sync and a second game around it.
+
 ## Run
 
 Needs Node 20.12 or newer.
