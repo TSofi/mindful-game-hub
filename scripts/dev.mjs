@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.js';
 import { answer } from '../server/http.js';
 import { mailFrom } from '../server/mail.js';
-import { localDb } from '../server/local-db.js';
+import { localDb, whereDb } from '../server/local-db.js';
 import { buildServiceWorker, publicDir } from './sw.mjs';
 
 const TYPES = {
@@ -18,7 +18,7 @@ const TYPES = {
 const port = Number(process.argv[2] || process.env.PORT) || 4173;
 const data = fileURLToPath(new URL(port === 4173 ? '../.data/' : `../.data-${port}/`, import.meta.url));
 mkdirSync(data, { recursive: true });
-// A local database in .data/. Emails are really sent only when .env has an email key.
+// The database: DATABASE_URL if it is set, else PGlite in .data/. Emails are really sent only when .env has an email key.
 const env = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env)) process.loadEnvFile(env);
 const app = createApp({
@@ -38,4 +38,4 @@ createServer(async (req, res) => {
   } catch {
     send(404, 'text/plain', 'Not found');
   }
-}).listen(port, '127.0.0.1', () => console.log(`Mindful Game Hub: http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Mindful Game Hub: http://localhost:${port} (database: ${whereDb()}, email: ${mailFrom(process.env) ? 'on' : 'off'})`));

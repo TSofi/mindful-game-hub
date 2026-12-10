@@ -1,15 +1,19 @@
-import test, { before, beforeEach } from 'node:test';
+import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../server/app.js';
-import { localDb } from '../server/local-db.js';
+import { isLocalUrl, localDb } from '../server/local-db.js';
 import { differentColors, weekStart } from '../server/friends.js';
 import { FEELINGS, LOOKS, PARTS, THINGS, isNick, readNick, showNick } from '../public/js/nicknames.js';
 
 const DAY = 86_400_000;
 let db, app, clock, mails, mailWorks, person = 0;
 
-before(async () => { db = await localDb(); });
+// Every test empties the tables, so a DATABASE_URL must point to this machine.
+const url = process.env.DATABASE_URL;
+if (url && !isLocalUrl(url)) throw new Error('The tests empty the tables: DATABASE_URL must be a database on this machine');
+before(async () => { db = await localDb(undefined, url); });
+after(() => db.close());
 beforeEach(async () => {
   await db.query('truncate accounts, limits restart identity cascade');
   clock = Date.UTC(2026, 11, 9, 12); // a Wednesday
@@ -128,6 +132,14 @@ test('email: only a fresh code, only code and signature, 3 per hour, address kep
   let dump = '';
   for (const t of tables) dump += JSON.stringify(await db.query(`select * from ${t.table_name}`));
   for (const s of [email, code, code.replaceAll('-', ''), 'long password', a.ip, a.cookie.slice(4)]) assert.ok(!dump.includes(s), s);
+});
+
+test('without email keys the email field is hidden and nothing breaks', async () => {
+  app = createApp({ db, secret: 'test', now: () => clock });
+  const a = await join(), r = await a.call('code');
+  assert.equal(r.mail, false);
+  assert.equal(await a.call('code/send', { code: r.code, email: 'somebody@example.com' }), 'mail_failed');
+  assert.equal((await a.call('code')).mail, false);
 });
 
 test('change of password needs the old one', async () => {

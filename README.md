@@ -1,6 +1,6 @@
 # Mindful Game Hub
 
-Calm games for your hands, in Ukrainian and English. The first game is Buckwheat Sort.
+Calm games for your hands, in Ukrainian and English. Two games so far: Buckwheat Sort and Shelling Peas.
 Plain HTML, CSS and JavaScript, and a small Node server with Postgres for accounts, friends and sync.
 Works offline after the first visit.
 
@@ -12,7 +12,22 @@ Needs Node 20.12 or newer.
 - `npm run dev`, then open http://localhost:4173
 - `npm test` runs the tests
 
-The local server keeps its own database in `.data/`. It sends emails only if `.env` has an email key and `MAIL_FROM`.
+The local server keeps its own database in `.data/` (PGlite). With `DATABASE_URL` set, it uses that PostgreSQL instead.
+It sends emails only if `.env` has an email key and `MAIL_FROM`; without them the email field is not shown.
+
+## Run without internet
+
+Pages, fonts, icons and the service worker all come from this repository, so nothing is loaded from the internet.
+PGlite is an optional dependency: if your npm mirror does not have it, `npm install` still works, and you use a normal PostgreSQL instead.
+
+1. Start a local PostgreSQL 14 or newer and make an empty database, for example with Docker:
+   `docker run -d --name mgh-db -p 5432:5432 -e POSTGRES_PASSWORD=local -e POSTGRES_DB=mindful postgres:17`
+   or with an installed PostgreSQL: `createdb -U postgres mindful`.
+2. Point the app at it: `DATABASE_URL=postgres://postgres:local@localhost:5432/mindful`
+   (in PowerShell: `$env:DATABASE_URL = "postgres://postgres:local@localhost:5432/mindful"`). Use your own user and password.
+3. `npm run dev` makes the tables by itself and prints which database it uses.
+4. `npm test` runs the tests against the same database.
+   The tests empty its tables, so they only accept a database on this machine (`localhost`, `127.0.0.1` or a socket). Use a database just for tests.
 
 ## Deploy on Vercel
 
