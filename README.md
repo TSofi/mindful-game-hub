@@ -42,4 +42,5 @@ The local server keeps its own database in `.data/`. It sends emails only if `.e
 - `server/`: accounts, friends, pairs and sync; the same code runs online, locally and in tests
 - `starting-point/`: the first simple version of the game, kept for reference
 
+The code is under the MIT License (`LICENSE`).
 Fonts: Alegreya and Geist, SIL Open Font License (`public/fonts/OFL-alegreya.txt`, `public/fonts/OFL.txt`).
